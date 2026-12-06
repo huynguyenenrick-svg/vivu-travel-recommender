@@ -2691,7 +2691,16 @@ function renderTripBuilderBody() {
   if (!calc) return;
   const originMeta = getOriginMeta(state.originCity);
   const allDomestic = calc.stops.every((s) => s.dest.region === 'vietnam');
-  const multiMapsUrl = buildMultiStopMapsUrl(calc.stops, state.originCity, allDomestic);
+  const isMotorbikeRoute =
+    calc.outboundOpt.mode === 'motorbike' ||
+    calc.returnOpt.mode === 'motorbike' ||
+    calc.legs.some((l) => l.modeId === 'motorbike');
+  const multiMapsUrl = buildMultiStopMapsUrl(
+    calc.stops,
+    state.originCity,
+    allDomestic,
+    isMotorbikeRoute ? 'motorbike' : 'driving'
+  );
 
   // Donut SVG math
   const r = 46;
@@ -3009,7 +3018,9 @@ function renderTripBuilderBody() {
           <div class="muted" style="font-size:0.83rem;">Tổng cả nhóm (${calc.people} người • ${calc.rooms} phòng): <strong>${formatFullVND(calc.grandTotal)}</strong> • Trung bình ~${formatVND(calc.perPerson / calc.totalDays)}/ngày</div>
         </div>
         <div class="mt-action-strip">
-          <a class="btn btn-outline btn-xs" href="${multiMapsUrl}" target="_blank" rel="noopener noreferrer" id="mtOpenMapsRouteBtn">🗺️ Xem tuyến Google Maps ↗</a>
+          <a class="btn btn-outline btn-xs" href="${multiMapsUrl}" target="_blank" rel="noopener noreferrer" id="mtOpenMapsRouteBtn">
+            ${isMotorbikeRoute ? '🏍️ Maps Xe máy (tránh cao tốc) ↗' : '🗺️ Xem tuyến Google Maps ↗'}
+          </a>
           <button type="button" class="btn btn-outline btn-xs" id="shareMultiTripBtn">🔗 Chia sẻ link</button>
           <button type="button" class="btn btn-outline btn-xs" id="printMultiTripPdfBtn">🖨️ In / Lưu PDF</button>
           <button type="button" class="btn btn-primary btn-xs" id="copyMultiTripBtn">📋 Sao chép text</button>

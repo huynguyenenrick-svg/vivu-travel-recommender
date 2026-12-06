@@ -117,15 +117,21 @@ export function buildBookingPartners(dest, { checkIn, nights, people, rooms, tra
       url: dest.region === 'vietnam' ? `https://dsvn.vn/` : `https://www.trip.com/trains/`
     };
   } else if (transportMode === 'car' || transportMode === 'motorbike') {
+    const isBike = transportMode === 'motorbike';
+    const mapsDirUrl = isBike
+      ? `https://www.google.com/maps/dir/${encodeURIComponent(origin.mapsName)}/${encodeURIComponent(meta.mapsCity)}/data=!4m4!4m3!2m2!1b1!2b1!3e9`
+      : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin.mapsName)}&destination=${encodeURIComponent(meta.mapsCity)}&travelmode=driving`;
     transportPartner = {
       id: 'drive-maps',
-      name: 'Lộ trình tự lái (Maps)',
-      category: transportMode === 'car' ? 'Chỉ đường ô tô & cao tốc' : 'Cung đường phượt xe máy',
-      badge: 'Ước tính giờ chạy & trạm dừng',
+      name: isBike ? 'Google Maps Xe máy' : 'Lộ trình Ô tô (Maps)',
+      category: isBike ? 'Cung đường xe máy • Tránh cao tốc' : 'Chỉ đường ô tô & cao tốc',
+      badge: isBike ? 'Đã bật tránh cao tốc' : 'Ước tính giờ chạy & trạm dừng',
       color: '#059669',
-      icon: transportMode === 'car' ? '🚗' : '🏍️',
-      desc: `Mở lộ trình lái xe trực tiếp từ ${origin.label} tới ${dest.name} trên Google Maps`,
-      url: `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin.mapsName)}&destination=${encodeURIComponent(meta.mapsCity)}&travelmode=driving`
+      icon: isBike ? '🏍️' : '🚗',
+      desc: isBike
+        ? `Mở lộ trình xe máy từ ${origin.label} tới ${dest.name} (chế độ xe 2 bánh & tránh cao tốc; nhớ kiểm tra lại mục "Tránh đường cao tốc" trên app Maps trước khi chạy)`
+        : `Mở lộ trình lái ô tô trực tiếp từ ${origin.label} tới ${dest.name} trên Google Maps`,
+      url: mapsDirUrl
     };
   } else if (transportMode === 'ferry') {
     transportPartner = {
@@ -209,7 +215,8 @@ export function buildKlookTicketUrl(ticketName, dest) {
 }
 
 // Tạo link bản đồ Google Maps nối toàn bộ cung đường đa điểm (Stop 1 -> Stop 2 -> ... -> Stop N)
-export function buildMultiStopMapsUrl(stops = [], originId = 'hcm', includeOrigin = false) {
+// Hỗ trợ chế độ xe máy (!2m2!1b1!2b1!3e9 = tránh cao tốc + tránh trạm thu phí + chế độ 2 bánh)
+export function buildMultiStopMapsUrl(stops = [], originId = 'hcm', includeOrigin = false, travelMode = 'driving') {
   const places = stops.map((st) => getDestMeta(st.dest || st).mapsCity).filter(Boolean);
   if (places.length === 0) return 'https://www.google.com/maps';
   const origin = getOriginMeta(originId);
@@ -218,6 +225,12 @@ export function buildMultiStopMapsUrl(stops = [], originId = 'hcm', includeOrigi
   if (allPoints.length === 1) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(allPoints[0])}`;
   }
+
+  if (travelMode === 'motorbike') {
+    const pathSegments = allPoints.map((p) => encodeURIComponent(p)).join('/');
+    return `https://www.google.com/maps/dir/${pathSegments}/data=!4m4!4m3!2m2!1b1!2b1!3e9`;
+  }
+
   const start = encodeURIComponent(allPoints[0]);
   const end = encodeURIComponent(allPoints[allPoints.length - 1]);
   const mid = allPoints.slice(1, -1).map((p) => encodeURIComponent(p)).join('|');
