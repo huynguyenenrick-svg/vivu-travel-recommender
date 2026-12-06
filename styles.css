@@ -511,13 +511,228 @@ html[data-theme="dark"] .modal-close {
 
 .reveal-on-scroll {
   opacity: 0;
-  transform: translateY(22px);
-  transition: opacity 0.6s var(--ease-spring), transform 0.6s var(--ease-spring);
+  transform: translateY(24px) scale(0.985);
+  transition: opacity 0.7s var(--ease-spring), transform 0.7s var(--ease-spring);
 }
 
 .reveal-on-scroll.is-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
+}
+
+/* =========================================================
+   SIGNATURE 60FPS MOTION SUITE (APPLE-GRADE ANIMATIONS)
+   ========================================================= */
+
+/* 1. Luminous Top Scroll Progress Bar */
+.scroll-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  z-index: 9999;
+  background: linear-gradient(90deg, #0db8a6 0%, #38bdf8 50%, #e85d42 100%);
+  box-shadow: 0 0 12px rgba(13, 184, 166, 0.7);
+  pointer-events: none;
+  transition: width 0.08s linear;
+}
+
+/* 2. Hero Cinematic Staggered Cascade + Ken Burns Backdrop */
+.hero-bg-layer {
+  animation: heroKenBurns 22s ease-in-out infinite alternate;
+}
+
+@keyframes heroKenBurns {
+  0% { transform: scale(1.03) translate3d(0, 0, 0); }
+  100% { transform: scale(1.1) translate3d(-1.2%, -0.8%, 0); }
+}
+
+.hero-left > * {
+  opacity: 0;
+  animation: heroFadeUp 0.75s var(--ease-spring) forwards;
+}
+.hero-left > *:nth-child(1) { animation-delay: 0.05s; }
+.hero-left > *:nth-child(2) { animation-delay: 0.14s; }
+.hero-left > *:nth-child(3) { animation-delay: 0.22s; }
+.hero-left > *:nth-child(4) { animation-delay: 0.3s; }
+.hero-left > *:nth-child(5) { animation-delay: 0.38s; }
+.hero-left > *:nth-child(6) { animation-delay: 0.46s; }
+
+.showcase-mini-card {
+  opacity: 0;
+  animation: heroCardPop 0.7s var(--ease-spring) forwards;
+}
+.showcase-mini-card:nth-child(1) { animation-delay: 0.2s; }
+.showcase-mini-card:nth-child(2) { animation-delay: 0.3s; }
+.showcase-mini-card:nth-child(3) { animation-delay: 0.4s; }
+.showcase-mini-card:nth-child(4) { animation-delay: 0.5s; }
+
+@keyframes heroFadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes heroCardPop {
+  from { opacity: 0; transform: translateY(24px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* 3. Live Pulse Rings (Hero dot, Map HUD dot & Active Route Pins) */
+.live-pulse-dot,
+.hud-dot {
+  animation: pulseHalo 2.1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulseHalo {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.75);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(52, 211, 153, 0);
+    transform: scale(1.12);
+  }
+}
+
+.vivu-photo-pin.is-route-stop::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid rgba(232, 93, 66, 0.75);
+  animation: pinRadar 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+@keyframes pinRadar {
+  0% { transform: scale(0.95); opacity: 0.9; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+/* 4. Iridescent Shimmer Sweep on AI Box & Primary/Accent Buttons */
+.hero-ai-box {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-ai-box::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.2) 50%, transparent 80%);
+  animation: aiShimmerSweep 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes aiShimmerSweep {
+  0%, 70% { left: -120%; }
+  100% { left: 160%; }
+}
+
+.btn-primary,
+.btn-accent {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary::after,
+.btn-accent::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 55%;
+  height: 100%;
+  background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+  transition: left 0.55s var(--ease-spring);
+  pointer-events: none;
+}
+
+.btn-primary:hover::after,
+.btn-accent:hover::after {
+  left: 145%;
+}
+
+/* 5. Brand Compass Gentle Spin & Theme Toggle Pop */
+.brand:hover .brand-icon {
+  animation: compassSpin 0.7s var(--ease-spring);
+}
+
+@keyframes compassSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(195deg) scale(1.16); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.theme-spin {
+  animation: themePop 0.45s var(--ease-spring);
+}
+
+@keyframes themePop {
+  0% { transform: rotate(-90deg) scale(0.5); opacity: 0.4; }
+  100% { transform: rotate(0deg) scale(1); opacity: 1; }
+}
+
+/* 6. Staggered Preset Route Cards & Tactile Micro-Pop */
+.preset-route-card {
+  animation: cardStaggerIn 0.5s var(--ease-spring) backwards;
+  animation-delay: var(--stagger, 0ms);
+}
+
+@keyframes cardStaggerIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.dest-media img,
+.preset-thumbs img {
+  transition: transform 0.55s var(--ease-spring);
+}
+
+.dest-card:hover .dest-media img,
+.preset-route-card:hover .preset-thumbs img {
+  transform: scale(1.07);
+}
+
+.icon-circle-btn:active,
+.chip:active,
+.day-pill-btn:active,
+.mood-pill:active {
+  transform: scale(0.92) !important;
+}
+
+/* 7. Flatlay SVG Subtle Float & Price Flash */
+.flatlay-stage svg {
+  animation: flatlayFloat 4.2s ease-in-out infinite;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.35));
+}
+
+@keyframes flatlayFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+.price-pop {
+  animation: pricePopAnim 0.4s var(--ease-spring);
+}
+
+@keyframes pricePopAnim {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.07); color: var(--accent); }
+  100% { transform: scale(1); }
+}
+
+/* Accessibility: Respect user reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 * {

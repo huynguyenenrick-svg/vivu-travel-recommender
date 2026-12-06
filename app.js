@@ -2775,7 +2775,7 @@ function renderPresetRoutes() {
     ? PRESET_MULTI_TRIPS
     : PRESET_MULTI_TRIPS.filter((p) => p.zone === activePresetZone);
 
-  grid.innerHTML = filtered.map((preset) => {
+  grid.innerHTML = filtered.map((preset, idx) => {
     const calc = computeMultiTripPlan(
       { stops: preset.stops, people: 2, rooms: 1, tier: 'standard' },
       DESTINATIONS,
@@ -2785,9 +2785,10 @@ function renderPresetRoutes() {
     if (!calc) return '';
     const thumbs = calc.stops.map((st) => `<img src="${st.dest.image}" alt="${st.dest.name}" loading="lazy" />`).join('');
     const chain = calc.stops.map((st) => `${st.dest.name.split('–')[0].trim()} (${st.days}N)`).join(' → ');
+    const stagger = Math.min(idx * 45, 320);
 
     return `
-      <button type="button" class="preset-route-card glare-target" data-load-preset="${preset.id}">
+      <button type="button" class="preset-route-card glare-target" style="--stagger: ${stagger}ms;" data-load-preset="${preset.id}">
         <div class="preset-thumbs" style="--cols: ${calc.stops.length}">${thumbs}</div>
         <div class="preset-badge-row">
           <span class="preset-badge">${preset.badge}</span>
@@ -4136,8 +4137,57 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = safe;
   saveStorage('vivu_theme_v1', safe);
   const icon = document.getElementById('themeToggleIcon');
-  if (icon) icon.textContent = safe === 'dark' ? '☀️' : '🌙';
+  if (icon) {
+    icon.textContent = safe === 'dark' ? '☀️' : '🌙';
+    icon.classList.remove('theme-spin');
+    void icon.offsetWidth;
+    icon.classList.add('theme-spin');
+  }
   liveMapInstance?.setTheme(safe);
+}
+
+function initMotionSuite() {
+  // 1. Luminous Top Scroll Progress Bar (RAF-throttled)
+  const bar = document.getElementById('scrollProgressBar');
+  if (bar) {
+    let ticking = false;
+    const updateScrollBar = () => {
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const pct = Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100));
+      bar.style.width = `${pct.toFixed(2)}%`;
+      ticking = false;
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          requestAnimationFrame(updateScrollBar);
+          ticking = true;
+        }
+      },
+      { passive: true }
+    );
+    updateScrollBar();
+  }
+
+  // 2. Hero Trust Metrics Animated Count-Up (0 -> target)
+  const counters = document.querySelectorAll('[data-countup]');
+  counters.forEach((el) => {
+    const target = Number(el.dataset.countup) || 0;
+    const suffix = el.dataset.suffix || '';
+    const duration = 900;
+    const start = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const val = Math.max(1, Math.round(eased * target));
+      el.textContent = `${val}${suffix}`;
+      if (t < 1) requestAnimationFrame(tick);
+      else el.textContent = `${target}${suffix}`;
+    };
+    requestAnimationFrame(tick);
+  });
 }
 
 function initLiveMap() {
@@ -4685,5 +4735,6 @@ renderDestinations(true);
 renderCompareBar();
 initEvents();
 initScrollRevealAnd3DTilt();
+initMotionSuite();
 initLiveMap();
 hydrateSharedTripFromHash();

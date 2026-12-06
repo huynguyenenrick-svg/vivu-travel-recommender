@@ -12,6 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
 </head>
 <body>
+  <div id="scrollProgressBar" class="scroll-progress-bar" aria-hidden="true"></div>
   <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
   <!-- Floating Liquid Glass Pill Navbar -->
@@ -101,19 +102,19 @@
 
         <div class="hero-trust-metrics">
           <div>
-            <strong>32</strong>
+            <strong data-countup="32">32</strong>
             <span>Điểm đến Bắc–Trung–Nam & QT</span>
           </div>
           <div>
-            <strong>14 Cung</strong>
+            <strong data-countup="14" data-suffix=" Cung">14 Cung</strong>
             <span>Liên tuyến đa điểm</span>
           </div>
           <div>
-            <strong>6 Gu</strong>
+            <strong data-countup="6" data-suffix=" Gu">6 Gu</strong>
             <span>Phối đồ & Bảng màu</span>
           </div>
           <div>
-            <strong>6 App</strong>
+            <strong data-countup="6" data-suffix=" App">6 App</strong>
             <span>Booking • Klook • Maps</span>
           </div>
         </div>
@@ -204,7 +205,7 @@
   </section>
 
   <!-- Multi-Destination Preset Routes Showcase -->
-  <section class="multi-trip-section" id="multi-trip-section">
+  <section class="multi-trip-section reveal-on-scroll" id="multi-trip-section">
     <div class="container">
       <div class="multi-trip-shell liquid-glass glare-target">
         <div class="multi-trip-header">
@@ -256,7 +257,7 @@
   </section>
 
   <!-- Smart Quiz & Filter Panel -->
-  <section class="quiz-section" id="quiz-section">
+  <section class="quiz-section reveal-on-scroll" id="quiz-section">
     <div class="container">
       <div class="quiz-card">
         <div class="quiz-header">
