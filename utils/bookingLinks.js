@@ -1,0 +1,199 @@
+// Smart Deep-Link Generator cho Booking.com, Agoda, TripAdvisor, Klook, Google Flights & Google Maps
+
+const DEST_SEARCH_META = {
+  'ha-giang': { query: 'Ha Giang, Vietnam', klook: 'Ha Giang', flightDest: 'Hanoi', mapsCity: 'Hà Giang' },
+  'sa-pa': { query: 'Sapa, Vietnam', klook: 'Sapa', flightDest: 'Hanoi', mapsCity: 'Sa Pa, Lào Cai' },
+  'ha-long-cat-ba': { query: 'Ha Long, Vietnam', klook: 'Ha Long Bay', flightDest: 'Hai Phong', mapsCity: 'Hạ Long, Quảng Ninh' },
+  'ninh-binh': { query: 'Ninh Binh, Vietnam', klook: 'Ninh Binh', flightDest: 'Hanoi', mapsCity: 'Ninh Bình' },
+  'moc-chau': { query: 'Moc Chau, Vietnam', klook: 'Moc Chau', flightDest: 'Hanoi', mapsCity: 'Mộc Châu, Sơn La' },
+  'hue': { query: 'Hue, Vietnam', klook: 'Hue Vietnam', flightDest: 'Hue', mapsCity: 'Huế' },
+  'da-nang': { query: 'Da Nang, Vietnam', klook: 'Da Nang', flightDest: 'Da Nang', mapsCity: 'Đà Nẵng' },
+  'hoi-an': { query: 'Hoi An, Vietnam', klook: 'Hoi An', flightDest: 'Da Nang', mapsCity: 'Hội An, Quảng Nam' },
+  'quy-nhon-phu-yen': { query: 'Quy Nhon, Vietnam', klook: 'Quy Nhon', flightDest: 'Quy Nhon', mapsCity: 'Quy Nhơn, Bình Định' },
+  'nha-trang': { query: 'Nha Trang, Vietnam', klook: 'Nha Trang', flightDest: 'Nha Trang', mapsCity: 'Nha Trang, Khánh Hòa' },
+  'da-lat': { query: 'Da Lat, Vietnam', klook: 'Da Lat', flightDest: 'Da Lat', mapsCity: 'Đà Lạt, Lâm Đồng' },
+  'mui-ne': { query: 'Mui Ne, Vietnam', klook: 'Mui Ne', flightDest: 'Ho Chi Minh City', mapsCity: 'Mũi Né, Phan Thiết' },
+  'phu-quoc': { query: 'Phu Quoc Island, Vietnam', klook: 'Phu Quoc', flightDest: 'Phu Quoc', mapsCity: 'Phú Quốc, Kiên Giang' },
+  'con-dao': { query: 'Con Dao Island, Vietnam', klook: 'Con Dao', flightDest: 'Con Dao', mapsCity: 'Côn Đảo' },
+  'bangkok-chiang-mai': { query: 'Bangkok, Thailand', klook: 'Bangkok', flightDest: 'Bangkok', mapsCity: 'Bangkok Thailand' },
+  'singapore': { query: 'Singapore', klook: 'Singapore', flightDest: 'Singapore', mapsCity: 'Singapore' },
+  'bali': { query: 'Bali, Indonesia', klook: 'Bali', flightDest: 'Bali Denpasar', mapsCity: 'Bali Indonesia' },
+  'taipei-jiufen': { query: 'Taipei, Taiwan', klook: 'Taipei', flightDest: 'Taipei', mapsCity: 'Taipei Taiwan' },
+  'truong-gia-gioi-phuong-hoang': { query: 'Zhangjiajie, China', klook: 'Zhangjiajie', flightDest: 'Zhangjiajie', mapsCity: 'Zhangjiajie Hunan China' },
+  'tokyo-kyoto': { query: 'Tokyo, Japan', klook: 'Tokyo', flightDest: 'Tokyo', mapsCity: 'Tokyo Japan' },
+  'seoul-jeju': { query: 'Seoul, South Korea', klook: 'Seoul', flightDest: 'Seoul', mapsCity: 'Seoul South Korea' },
+  'beijing-shanghai': { query: 'Beijing, China', klook: 'Beijing', flightDest: 'Beijing', mapsCity: 'Beijing China' },
+  'sydney-melbourne': { query: 'Sydney, Australia', klook: 'Sydney', flightDest: 'Sydney', mapsCity: 'Sydney Australia' },
+  'paris-nice': { query: 'Paris, France', klook: 'Paris', flightDest: 'Paris', mapsCity: 'Paris France' },
+  'switzerland': { query: 'Interlaken, Switzerland', klook: 'Switzerland', flightDest: 'Zurich', mapsCity: 'Interlaken Switzerland' }
+};
+
+export function getDefaultCheckInDate(offsetDays = 14) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function addDaysToISO(isoDate, nights) {
+  const parts = String(isoDate).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return getDefaultCheckInDate(14 + nights);
+  }
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  d.setDate(d.getDate() + Math.max(1, nights));
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function getDestMeta(dest) {
+  return (
+    DEST_SEARCH_META[dest.id] || {
+      query: `${dest.name}, ${dest.country}`,
+      klook: dest.name,
+      flightDest: dest.name,
+      mapsCity: `${dest.name} ${dest.country}`
+    }
+  );
+}
+
+export function buildBookingPartners(dest, { checkIn, nights, people, rooms, transportMode = 'flight' }) {
+  const meta = getDestMeta(dest);
+  const safeNights = Math.max(1, Number(nights) || 2);
+  const safePeople = Math.max(1, Number(people) || 2);
+  const safeRooms = Math.max(1, Number(rooms) || 1);
+  const checkInDate = checkIn || getDefaultCheckInDate(14);
+  const checkOutDate = addDaysToISO(checkInDate, safeNights);
+
+  const encCity = encodeURIComponent(meta.query);
+  const encKlook = encodeURIComponent(meta.klook);
+
+  // Dynamic 5th partner adapts smartly to the user's chosen transport mode!
+  let transportPartner = {
+    id: 'flights',
+    name: 'Google Flights',
+    category: 'So sánh giá vé máy bay',
+    badge: 'Biểu đồ giá rẻ theo ngày',
+    color: '#1a73e8',
+    icon: '✈️',
+    desc: `Tra cứu lịch bay và so sánh giá vé từ Việt Nam đến ${meta.flightDest}`,
+    url: `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${meta.flightDest} from Vietnam on ${checkInDate}`)}`
+  };
+
+  if (transportMode === 'bus') {
+    transportPartner = {
+      id: 'vexere',
+      name: 'Vexere (Xe khách)',
+      category: 'Đặt xe giường nằm & Limousine',
+      badge: 'Chọn ghế online',
+      color: '#2474e5',
+      icon: '🚌',
+      desc: `Tìm chuyến xe limousine, cabin đôi đi ${dest.name} ngày ${checkInDate} (${safePeople} khách)`,
+      url: `https://vexere.com/vi-VN`
+    };
+  } else if (transportMode === 'train') {
+    transportPartner = {
+      id: 'dsvn',
+      name: 'Đường sắt VN (DSVN)',
+      category: 'Đặt vé tàu hỏa chính hãng',
+      badge: 'Chọn toa giường nằm / ghế mềm',
+      color: '#0e7490',
+      icon: '🚂',
+      desc: `Tra giờ tàu SE / tàu du lịch đi ${dest.name} ngày ${checkInDate}`,
+      url: dest.region === 'vietnam' ? `https://dsvn.vn/` : `https://www.trip.com/trains/`
+    };
+  } else if (transportMode === 'car' || transportMode === 'motorbike') {
+    transportPartner = {
+      id: 'drive-maps',
+      name: 'Lộ trình tự lái (Maps)',
+      category: transportMode === 'car' ? 'Chỉ đường ô tô & cao tốc' : 'Cung đường phượt xe máy',
+      badge: 'Ước tính giờ chạy & trạm dừng',
+      color: '#059669',
+      icon: transportMode === 'car' ? '🚗' : '🏍️',
+      desc: `Mở lộ trình lái xe trực tiếp tới ${dest.name} trên Google Maps`,
+      url: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(meta.mapsCity)}&travelmode=driving`
+    };
+  } else if (transportMode === 'ferry') {
+    transportPartner = {
+      id: 'ferry-booking',
+      name: 'Tàu cao tốc biển',
+      category: 'Phú Quốc Express / Superdong',
+      badge: 'Đặt vé tàu ra đảo',
+      color: '#0284c7',
+      icon: '⛴️',
+      desc: `Tìm lịch chạy & đặt vé tàu cao tốc ra ${dest.name} ngày ${checkInDate}`,
+      url: `https://www.google.com/search?q=${encodeURIComponent(`vé tàu cao tốc đi ${dest.name} Phú Quốc Express Superdong`)}`
+    };
+  }
+
+  return [
+    {
+      id: 'booking',
+      name: 'Booking.com',
+      category: 'Đặt khách sạn & Homestay',
+      badge: 'Tự điền ngày & số phòng',
+      color: '#003580',
+      icon: '🏨',
+      desc: `Tìm phòng tại ${dest.name} (${safeNights} đêm • ${safePeople} khách • ${safeRooms} phòng)`,
+      url: `https://www.booking.com/searchresults.vi.html?ss=${encCity}&checkin=${checkInDate}&checkout=${checkOutDate}&group_adults=${safePeople}&no_rooms=${safeRooms}`
+    },
+    {
+      id: 'agoda',
+      name: 'Agoda',
+      category: 'Săn phòng giá tốt Châu Á',
+      badge: 'Nhiều deal Việt Nam & Á',
+      color: '#5392f9',
+      icon: '🛏️',
+      desc: `So giá phòng & resort tại ${dest.name} ngày ${checkInDate} (${safeNights} đêm)`,
+      url: `https://www.agoda.com/vi-vn/search?textToSearch=${encCity}&checkIn=${checkInDate}&los=${safeNights}&rooms=${safeRooms}&adults=${safePeople}`
+    },
+    {
+      id: 'tripadvisor',
+      name: 'TripAdvisor',
+      category: 'Đọc Review thật & Top Quán ăn',
+      badge: 'Đánh giá du khách toàn cầu',
+      color: '#00aa6c',
+      icon: '🦉',
+      desc: `Xem xếp hạng điểm tham quan, khách sạn & nhà hàng thật tại ${dest.name}`,
+      url: `https://www.tripadvisor.com.vn/Search?q=${encCity}`
+    },
+    {
+      id: 'klook',
+      name: 'Klook',
+      category: 'Đặt vé tham quan, Tour & eSIM',
+      badge: 'Quét QR vào thẳng cổng',
+      color: '#ff5b00',
+      icon: '🎟️',
+      desc: `Đặt trước vé cáp treo, tour đảo, tàu điện & eSIM cho ${dest.name}`,
+      url: `https://www.klook.com/vi/search/result/?query=${encKlook}`
+    },
+    transportPartner,
+    {
+      id: 'maps',
+      name: 'Google Maps',
+      category: 'Bản đồ & Định vị điểm đến',
+      badge: 'Xem khoảng cách thực tế',
+      color: '#0f9d58',
+      icon: '🗺️',
+      desc: `Mở bản đồ tổng quan ${dest.name} để xem khoảng cách giữa các điểm`,
+      url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(meta.mapsCity)}`
+    }
+  ];
+}
+
+export function buildMapsPlaceUrl(placeName, dest) {
+  const meta = getDestMeta(dest);
+  // Clean parenthetical hints if overly long
+  const cleaned = String(placeName).replace(/\([^)]*\)/g, ' ').trim();
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${cleaned} ${meta.mapsCity}`)}`;
+}
+
+export function buildKlookTicketUrl(ticketName, dest) {
+  const meta = getDestMeta(dest);
+  const shortName = String(ticketName).split('(')[0].trim();
+  return `https://www.klook.com/vi/search/result/?query=${encodeURIComponent(`${shortName} ${meta.klook}`)}`;
+}

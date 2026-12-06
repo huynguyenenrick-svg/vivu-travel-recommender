@@ -1,0 +1,77 @@
+# 🧭 ViVu — Ứng Dụng Gợi Ý & Lập Kế Hoạch Du Lịch Thông Minh
+
+> **Live Demo:** https://vivu-goi-y-du-lich.netlify.app
+
+**ViVu** là ứng dụng web gợi ý địa điểm và lập kế hoạch du lịch trọn gói (đơn điểm & đa điểm đến) dành cho người Việt, được xây dựng theo phong cách giao diện **Liquid Glass** hiện đại, không phụ thuộc framework nặng (Pure HTML5 / CSS3 / Vanilla ES Modules).
+
+---
+
+## ✨ Tính Năng Nổi Bật
+
+### 1. Hệ thống Gợi ý Thông minh (`% Hợp Gu`)
+- **25 điểm đến chọn lọc** (14 điểm Việt Nam từ Bắc chí Nam + 11 điểm Quốc tế châu Á, châu Âu, Úc) với ảnh địa danh thật đã kiểm duyệt.
+- **Bộ lọc 7 tiêu chí kết hợp thanh ngân sách thời gian thực**: Khu vực, ngân sách tối đa/người, thời lượng chuyến đi, mùa du lịch, đi cùng ai, phong cách trải nghiệm và **phương tiện di chuyển mong muốn** (Máy bay, Xe khách/Limousine, Tàu hỏa, Ô tô cá nhân, Xe máy phượt, Tàu cao tốc).
+- **Quick Mood Strip** lọc nhanh 1 chạm theo cảm hứng + **Vòng quay "Đi đại đi!" (Roulette)** kèm hiệu ứng pháo giấy Canvas.
+
+### 2. Ghép & Tinh Chỉnh Hành Trình Đa Điểm Đến (`Multi-Destination Trip Studio`)
+- **8 cung đường kinh điển dựng sẵn** (*Miền Trung Di Sản*, *Lên Rừng Xuống Biển*, *Kỳ Quan Miền Bắc*, *Duyên Hải Nắng Gió*, *Săn Mây Tây – Đông Bắc*, *Singapore – Bali*, *Nhật Bản – Hàn Quốc*, *Pháp – Thụy Sĩ Alps*) hoặc **tự ghép 2–5 điểm bất kỳ**.
+- **Tinh chỉnh phương tiện đầu/cuối & từng chặng nối liên tỉnh**: Đổi trực tiếp loại xe/tàu/máy bay và đơn giá cho từng chặng nối; tự động chia chi phí theo đầu người, theo xe ô tô (4 chỗ) hoặc xe máy (2 người/xe).
+- **Tinh chỉnh sâu từng điểm dừng**: Thanh trượt & ô nhập giá phòng/đêm, ăn uống/ngày, đi lại nội đô, **tick chọn vé tham quan thực tế** và ghi chú riêng từng chặng.
+- **Studio Ngân Sách Đa Điểm**: Công tắc bật/tắt 6 hạng mục chi phí, biểu đồ tròn **SVG Donut**, mục tiêu ngân sách kèm nút **Tự tối ưu vừa ví**, quỹ dự phòng (0–30%) và danh sách khoản chi phát sinh riêng.
+- **Lịch trình gộp liên tục Ngày 1 → N**: Lọc theo từng thành phố, thêm/xóa khung giờ hoạt động trực tiếp và sao chép trọn bộ kế hoạch.
+
+### 3. Cẩm Nang Chi Tiết Từng Điểm Đến
+- **Lịch trình chi tiết theo khung giờ**, lịch thời tiết 12 tháng, khu vực lưu trú kèm link Google Maps, cảnh báo tránh chặt chém/lừa đảo, danh sách món ngon & bảng giá thực tế.
+- **Travel Outfit Stylist**: Gợi ý phối đồ theo giới tính / đồ đôi × 6 phong cách × khí hậu & bảng 5 mã màu hợp bối cảnh chụp ảnh, tích hợp thẳng vào **Checklist hành lý** và link tìm đồ Pinterest / Shopee.
+- **Smart Booking Deep-Link Hub**: Đồng bộ tự động ngày đi/về, số khách, số phòng & phương tiện sang **Booking.com, Agoda, TripAdvisor, Klook, Google Maps, Google Flights / Vexere / DSVN**.
+- **So sánh tối đa 3 điểm đến** song song và **Danh sách Yêu thích (Wishlist)** lưu bền vững qua `localStorage`.
+
+---
+
+## 🏗️ Cấu Trúc Thư Mục
+
+```text
+vivu-travel-recommender/
+├── index.html                 # Cấu trúc trang, Navbar Liquid Glass, Hero, Bộ lọc & các Modal
+├── styles.css                 # Hệ thống thiết kế Liquid Glass, Specular Glare & Responsive
+├── app.js                     # Logic chấm điểm gợi ý, quản lý trạng thái, Studio & Trip Builder
+├── netlify.toml               # Cấu hình triển khai tĩnh trên Netlify
+├── data/
+│   ├── constants.js           # Nhãn hiển thị (mùa, phong cách, ngân sách, tháng)
+│   ├── destinations.js        # Tổng hợp 25 điểm đến & ánh xạ ảnh địa danh
+│   ├── vn-north-central.js    # 7 điểm miền Bắc & Bắc Trung Bộ
+│   ├── vn-south-islands.js    # 7 điểm miền Nam, Tây Nguyên & Hải đảo
+│   ├── intl-asia.js           # 7 điểm quốc tế châu Á
+│   └── intl-world.js          # 4 điểm châu Âu, Úc & Trung Quốc
+├── utils/
+│   ├── multiTrip.js           # Bộ máy ghép cung đường đa điểm, chặng nối & dự toán gộp
+│   ├── transportModes.js      # Dữ liệu đa phương tiện & công thức chia chi phí nhóm
+│   ├── outfitStylist.js       # Bộ gợi ý phối đồ & bảng màu chụp ảnh theo điểm đến
+│   └── bookingLinks.js        # Tạo deep-link đặt phòng, vé xe/tàu/bay, Klook & Maps
+└── assets/
+    └── images/                # 25 ảnh địa danh chất lượng cao đã kiểm duyệt
+```
+
+---
+
+## 🚀 Hướng Dẫn Chạy Cục Bộ (Local)
+
+Do dự án sử dụng JavaScript **ES Modules** (`type="module"`), cần chạy qua một HTTP server cục bộ (không mở trực tiếp bằng `file://`):
+
+```bash
+# Cách 1: Dùng Python (có sẵn trên hầu hết máy)
+python -m http.server 8080
+
+# Cách 2: Dùng Node.js (npx)
+npx serve .
+```
+
+Sau đó mở trình duyệt tại địa chỉ: `http://localhost:8080`
+
+---
+
+## 🛠️ Công Nghệ Sử Dụng
+- **Frontend:** HTML5, CSS3 (Custom Properties, Grid/Flexbox, `backdrop-filter` Liquid Glass), JavaScript ES6+ Modules.
+- **Trực quan hóa:** Inline SVG Donut Chart động, HTML5 Canvas Confetti.
+- **Lưu trữ phía client:** `localStorage` (Wishlist, tùy chỉnh ngân sách, hành trình đa điểm, checklist hành lý).
+- **Triển khai (Deployment):** Netlify Static Hosting.

@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ViVu — Cẩm nang Du lịch Thực chiến, Phối đồ & Dự toán Chi phí</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;1,600;1,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Floating Liquid Glass Pill Navbar -->
+  <header class="navbar-wrap" id="mainNavbar">
+    <div class="navbar liquid-glass">
+      <a href="#" class="brand" id="brandHome">
+        <span class="brand-icon" aria-hidden="true">🧭</span>
+        <span class="brand-text">ViVu<span class="brand-dot">.</span></span>
+      </a>
+
+      <nav class="nav-links" aria-label="Điều hướng chính">
+        <a href="#multi-trip-section" class="nav-link">Ghép đa điểm</a>
+        <a href="#quiz-section" class="nav-link">Bộ lọc</a>
+        <a href="#explore-section" class="nav-link">25 Điểm đến</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="btn btn-primary btn-sm icon-badge-btn" id="openTripNavBtn" type="button" aria-label="Hành trình đa điểm của tôi">
+          <span>🗺️</span>
+          <span class="btn-label">Hành trình</span>
+          <span class="badge badge-on-dark" id="tripCountNav">0</span>
+        </button>
+        <button class="btn btn-accent btn-sm" id="openRouletteBtn" type="button">
+          <span>🎲</span> <span class="btn-label">Đi đại đi!</span>
+        </button>
+        <button class="btn btn-glass-light btn-sm icon-badge-btn" id="openWishlistBtn" type="button" aria-label="Danh sách yêu thích">
+          <span>❤️</span>
+          <span class="badge" id="wishlistCount">0</span>
+        </button>
+        <button class="btn btn-glass-light btn-sm icon-badge-btn" id="openCompareNavBtn" type="button" aria-label="So sánh điểm đến">
+          <span>⚖️</span>
+          <span class="badge" id="compareCountNav">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Cinematic Full-Bleed Hero Showcase -->
+  <section class="hero-cinema">
+    <div class="hero-bg-layer" id="heroBgLayer" style="background-image: url('assets/images/ha-long-cat-ba.jpg')"></div>
+    <div class="hero-scrim"></div>
+
+    <div class="container hero-cinema-inner">
+      <div class="hero-left">
+        <div class="hero-glass-pill">
+          <span class="live-pulse-dot"></span>
+          25 điểm đến Việt Nam & Quốc tế • Ảnh thật • Lịch trình từng giờ • Phối đồ theo gu
+        </div>
+        <h1 class="hero-cinema-title">
+          Mở khóa <span class="serif-accent">chuyến đi trong mơ</span>,<br />
+          lên kế hoạch chuẩn từng giờ.
+        </h1>
+        <p class="hero-cinema-sub">
+          Cẩm nang du lịch thực chiến với địa chỉ quán ngon thật, bảng giá vé tích hợp dự toán chi phí, công cụ phối đồ theo thời tiết & kết nối đặt phòng 1 chạm Booking, Agoda, TripAdvisor, Klook.
+        </p>
+
+        <div class="hero-cta-row">
+          <button class="btn btn-accent btn-lg hero-glow-btn" id="heroMultiTripBtn" type="button">🗺️ Ghép hành trình đa điểm</button>
+          <a href="#explore-section" class="btn btn-glass btn-lg">✨ Khám phá 25 điểm đến</a>
+          <button class="btn btn-glass btn-lg" id="heroRouletteBtn" type="button">🎲 Đi đại đi!</button>
+        </div>
+
+        <div class="hero-trust-metrics">
+          <div>
+            <strong>25</strong>
+            <span>Điểm đến tuyển chọn</span>
+          </div>
+          <div>
+            <strong>100+</strong>
+            <span>Quán ngon & vé thật</span>
+          </div>
+          <div>
+            <strong>6 Gu</strong>
+            <span>Phối đồ & Bảng màu</span>
+          </div>
+          <div>
+            <strong>6 App</strong>
+            <span>Booking • Klook • Maps</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Featured Destination Cards (Hover changes Hero backdrop!) -->
+      <div class="hero-showcase-stack" id="heroShowcaseStack">
+        <div class="showcase-label">✨ Điểm đến đang hot — rê chuột đổi nền, bấm xem ngay</div>
+        <div class="showcase-cards">
+          <button type="button" class="showcase-mini-card active" data-hero-id="phu-quoc" data-hero-img="assets/images/phu-quoc.jpg">
+            <img src="assets/images/phu-quoc.jpg" alt="Phú Quốc" />
+            <div class="showcase-mini-overlay"></div>
+            <div class="showcase-mini-info">
+              <span class="sm-tag">🇻🇳 Biển đảo</span>
+              <strong>Phú Quốc</strong>
+              <small>Bãi Kem • Hòn Thơm • ~6,5 tr</small>
+            </div>
+          </button>
+
+          <button type="button" class="showcase-mini-card" data-hero-id="tokyo-kyoto" data-hero-img="assets/images/tokyo-kyoto.jpg">
+            <img src="assets/images/tokyo-kyoto.jpg" alt="Tokyo – Núi Phú Sĩ – Kyoto" />
+            <div class="showcase-mini-overlay"></div>
+            <div class="showcase-mini-info">
+              <span class="sm-tag">🇯🇵 Đông Á</span>
+              <strong>Tokyo – Phú Sĩ</strong>
+              <small>Chureito • Shinkansen • ~28 tr</small>
+            </div>
+          </button>
+
+          <button type="button" class="showcase-mini-card" data-hero-id="da-nang" data-hero-img="assets/images/da-nang.jpg">
+            <img src="assets/images/da-nang.jpg" alt="Đà Nẵng" />
+            <div class="showcase-mini-overlay"></div>
+            <div class="showcase-mini-info">
+              <span class="sm-tag">🇻🇳 Miền Trung</span>
+              <strong>Đà Nẵng</strong>
+              <small>Cầu Vàng • Mỹ Khê • ~4,9 tr</small>
+            </div>
+          </button>
+
+          <button type="button" class="showcase-mini-card" data-hero-id="switzerland" data-hero-img="assets/images/switzerland.jpg">
+            <img src="assets/images/switzerland.jpg" alt="Thụy Sĩ" />
+            <div class="showcase-mini-overlay"></div>
+            <div class="showcase-mini-info">
+              <span class="sm-tag">🇨🇭 Châu Âu</span>
+              <strong>Thụy Sĩ Alps</strong>
+              <small>Lauterbrunnen • ~55 tr</small>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quick Visual Mood Strip -->
+  <section class="mood-strip-section" id="mood-strip-section">
+    <div class="container">
+      <div class="mood-strip" id="quickMoodStrip">
+        <button type="button" class="mood-pill active" data-mood="all">
+          <span class="mood-emoji">✨</span>
+          <span>Tất cả (25)</span>
+        </button>
+        <button type="button" class="mood-pill" data-mood="beach">
+          <span class="mood-emoji">🏖️</span>
+          <span>Biển xanh cát trắng</span>
+        </button>
+        <button type="button" class="mood-pill" data-mood="mountain">
+          <span class="mood-emoji">🏔️</span>
+          <span>Săn mây & Núi cao</span>
+        </button>
+        <button type="button" class="mood-pill" data-mood="culture">
+          <span class="mood-emoji">🏮</span>
+          <span>Phố cổ & Di sản</span>
+        </button>
+        <button type="button" class="mood-pill" data-mood="food">
+          <span class="mood-emoji">🍜</span>
+          <span>Thiên đường ẩm thực</span>
+        </button>
+        <button type="button" class="mood-pill" data-mood="city">
+          <span class="mood-emoji">🏙️</span>
+          <span>Đô thị sôi động</span>
+        </button>
+        <button type="button" class="mood-pill" data-mood="under5">
+          <span class="mood-emoji">💸</span>
+          <span>Ngon – bổ – dưới 5 tr</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Multi-Destination Preset Routes Showcase -->
+  <section class="multi-trip-section" id="multi-trip-section">
+    <div class="container">
+      <div class="multi-trip-shell liquid-glass glare-target">
+        <div class="multi-trip-header">
+          <div>
+            <span class="section-eyebrow">🗺️ DU LỊCH LIÊN TUYẾN ĐA ĐIỂM</span>
+            <h2>Đi một chuyến, <span class="serif-inline">trọn nhiều điểm đến</span></h2>
+            <p>Chọn nhanh 1 trong 8 cung đường kinh điển hoặc bấm biểu tượng <strong>🗺️</strong> trên bất kỳ thẻ nào để tự ghép hành trình liên tuyến của riêng bạn.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="openCustomBuilderBtn">✨ Tự ghép cung đường riêng</button>
+        </div>
+        <div class="preset-routes-grid" id="presetRoutesGrid">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Smart Quiz & Filter Panel -->
+  <section class="quiz-section" id="quiz-section">
+    <div class="container">
+      <div class="quiz-card">
+        <div class="quiz-header">
+          <div>
+            <h2>🎯 Bộ lọc thông minh & Trần ngân sách</h2>
+            <p>Tìm nhanh theo tên địa điểm, món ngon, hoặc tinh chỉnh bộ lọc để chấm điểm độ hợp gu (%).</p>
+          </div>
+          <div class="quiz-header-actions">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="searchInput" placeholder="Tìm Hạ Long, Côn Đảo, Phú Sĩ, lẩu gà..." autocomplete="off" />
+              <button type="button" class="search-clear hidden" id="clearSearchBtn" aria-label="Xóa tìm kiếm">✕</button>
+            </div>
+            <button class="btn btn-outline btn-sm" id="toggleAdvancedFiltersBtn" type="button">🎛️ Thu gọn lọc</button>
+            <button class="btn btn-ghost btn-sm" id="resetFiltersBtn" type="button">↺ Đặt lại</button>
+          </div>
+        </div>
+
+        <div class="quiz-grid" id="quizGridPanel">
+          <!-- Region -->
+          <div class="filter-group">
+            <label class="filter-label">1. Phạm vi</label>
+            <div class="chip-group" data-filter="region" data-mode="single">
+              <button type="button" class="chip active" data-value="all">🌍 Tất cả (25)</button>
+              <button type="button" class="chip" data-value="vietnam">🇻🇳 Việt Nam (14)</button>
+              <button type="button" class="chip" data-value="international">✈️ Quốc tế (11)</button>
+            </div>
+          </div>
+
+          <!-- Interactive Max Budget Slider + Quick Chips -->
+          <div class="filter-group">
+            <div class="filter-label-flex">
+              <label class="filter-label" for="globalBudgetSlider">2. Ngân sách tối đa / người</label>
+              <span class="budget-readout" id="globalBudgetReadout">Không giới hạn</span>
+            </div>
+            <div class="budget-slider-wrap">
+              <input
+                type="range"
+                id="globalBudgetSlider"
+                class="styled-range"
+                min="2000000"
+                max="70000000"
+                step="500000"
+                value="70000000"
+              />
+              <div class="budget-quick-presets" id="budgetQuickChips">
+                <button type="button" class="mini-preset active" data-bpreset="70000000">Mọi mức</button>
+                <button type="button" class="mini-preset" data-bpreset="5000000">≤ 5 tr</button>
+                <button type="button" class="mini-preset" data-bpreset="10000000">≤ 10 tr</button>
+                <button type="button" class="mini-preset" data-bpreset="20000000">≤ 20 tr</button>
+                <button type="button" class="mini-preset" data-bpreset="35000000">≤ 35 tr</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Days -->
+          <div class="filter-group">
+            <label class="filter-label">3. Thời gian chuyến đi</label>
+            <div class="chip-group" data-filter="days" data-mode="single">
+              <button type="button" class="chip active" data-value="all">Bất kỳ</button>
+              <button type="button" class="chip" data-value="short">⚡ Ngắn (2–3 ngày)</button>
+              <button type="button" class="chip" data-value="medium">🗓️ Vừa (4–5 ngày)</button>
+              <button type="button" class="chip" data-value="long">🧳 Dài (6+ ngày)</button>
+            </div>
+          </div>
+
+          <!-- Season -->
+          <div class="filter-group">
+            <label class="filter-label">4. Mùa dự kiến đi</label>
+            <div class="chip-group" data-filter="season" data-mode="single">
+              <button type="button" class="chip active" data-value="all">Quanh năm</button>
+              <button type="button" class="chip" data-value="spring">🌸 Xuân (T1–T3)</button>
+              <button type="button" class="chip" data-value="summer">☀️ Hè (T4–T6)</button>
+              <button type="button" class="chip" data-value="autumn">🍂 Thu (T7–T9)</button>
+              <button type="button" class="chip" data-value="winter">❄️ Đông (T10–T12)</button>
+            </div>
+          </div>
+
+          <!-- Companion -->
+          <div class="filter-group">
+            <label class="filter-label">5. Bạn đi cùng ai?</label>
+            <div class="chip-group" data-filter="companion" data-mode="single">
+              <button type="button" class="chip active" data-value="all">Ai cũng được</button>
+              <button type="button" class="chip" data-value="solo">🎒 Một mình</button>
+              <button type="button" class="chip" data-value="couple">💑 Cặp đôi</button>
+              <button type="button" class="chip" data-value="friends">👯 Nhóm bạn</button>
+              <button type="button" class="chip" data-value="family">👨‍👩‍👧‍👦 Gia đình</button>
+            </div>
+          </div>
+
+          <!-- Styles (Multi-select) -->
+          <div class="filter-group">
+            <label class="filter-label">6. Phong cách yêu thích <span class="muted">(chọn nhiều)</span></label>
+            <div class="chip-group" data-filter="styles" data-mode="multi">
+              <button type="button" class="chip" data-value="beach">🏖️ Biển đảo</button>
+              <button type="button" class="chip" data-value="mountain">🏔️ Núi rừng</button>
+              <button type="button" class="chip" data-value="culture">🏛️ Văn hóa & Di sản</button>
+              <button type="button" class="chip" data-value="food">🍜 Ẩm thực</button>
+              <button type="button" class="chip" data-value="adventure">🧭 Phượt & Khám phá</button>
+              <button type="button" class="chip" data-value="relax">🌿 Nghỉ dưỡng</button>
+              <button type="button" class="chip" data-value="city">🏙️ Đô thị</button>
+            </div>
+          </div>
+
+          <!-- Transport Mode Filter -->
+          <div class="filter-group filter-group-wide">
+            <label class="filter-label">7. Phương tiện di chuyển bạn muốn đi</label>
+            <div class="chip-group" data-filter="transportMode" data-mode="single">
+              <button type="button" class="chip active" data-value="all">🌐 Mọi phương tiện</button>
+              <button type="button" class="chip" data-value="bus">🚌 Xe khách / Limousine</button>
+              <button type="button" class="chip" data-value="train">🚂 Tàu hỏa</button>
+              <button type="button" class="chip" data-value="car">🚗 Ô tô cá nhân tự lái</button>
+              <button type="button" class="chip" data-value="motorbike">🏍️ Xe máy phượt</button>
+              <button type="button" class="chip" data-value="ferry">⛴️ Tàu cao tốc biển</button>
+              <button type="button" class="chip" data-value="flight">✈️ Máy bay</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Filter Pills Summary -->
+        <div class="active-filters-bar hidden" id="activeFiltersBar">
+          <span class="active-filters-label">Đang lọc:</span>
+          <div class="active-filters-list" id="activeFiltersList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Results Section -->
+  <main class="explore-section" id="explore-section">
+    <div class="container">
+      <div class="results-toolbar">
+        <div class="results-meta">
+          <h2 id="resultsTitle">Bộ sưu tập <span class="serif-inline">điểm đến</span></h2>
+          <span class="results-count" id="resultsCount">Hiển thị 25 điểm đến</span>
+        </div>
+        <div class="sort-control">
+          <label for="sortSelect">Sắp xếp:</label>
+          <select id="sortSelect">
+            <option value="match">✨ Hợp gu nhất</option>
+            <option value="cost-asc">💸 Chi phí: Thấp → Cao</option>
+            <option value="cost-desc">💎 Chi phí: Cao → Thấp</option>
+            <option value="rating">⭐ Đánh giá cao nhất</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="destinations-grid" id="destinationsGrid">
+        <!-- Cards rendered by JS -->
+      </div>
+
+      <div class="empty-state hidden" id="emptyState">
+        <div class="empty-icon">🗺️</div>
+        <h3>Chưa có điểm đến nằm trong mức lọc hiện tại</h3>
+        <p>Thử tăng trần ngân sách hoặc bỏ bớt từ khóa để khám phá toàn bộ 25 điểm đến chi tiết nhé!</p>
+        <button class="btn btn-primary" id="emptyResetBtn" type="button">↺ Đặt lại tất cả bộ lọc</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Floating Multi-Trip Dock (Liquid Glass) -->
+  <div class="trip-dock" id="tripDock" aria-hidden="true">
+    <div class="container trip-dock-inner liquid-glass-dark">
+      <div class="trip-dock-route" id="tripDockRoute"></div>
+      <div class="trip-dock-actions">
+        <button class="btn btn-ghost btn-xs" id="clearTripDockBtn" type="button" style="color:rgba(255,255,255,0.78);">Xóa</button>
+        <button class="btn btn-accent btn-sm" id="openTripDockBtn" type="button">🗺️ Mở hành trình tổng →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Compare Bar -->
+  <div class="compare-bar" id="compareBar" aria-hidden="true">
+    <div class="container compare-bar-inner">
+      <div class="compare-bar-items" id="compareBarItems"></div>
+      <div class="compare-bar-actions">
+        <button class="btn btn-ghost btn-sm" id="clearCompareBtn" type="button">Xóa hết</button>
+        <button class="btn btn-primary btn-sm" id="launchCompareBtn" type="button">So sánh ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-Destination Trip Builder Modal -->
+  <div class="modal-backdrop" id="tripBuilderModal" role="dialog" aria-modal="true" aria-labelledby="tripBuilderTitle" aria-hidden="true">
+    <div class="modal modal-2xl liquid-modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="tripBuilderTitle">🗺️ Trình Ghép Hành Trình Đa Điểm Đến</h2>
+          <p class="muted" style="font-size:0.8rem;">Ghép 2–5 điểm đến • Tự tính chặng nối • Gộp lịch trình từng giờ & dự toán tổng</p>
+        </div>
+        <button class="modal-close-inline" data-close-modal="tripBuilderModal" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body" id="tripBuilderBody"></div>
+    </div>
+  </div>
+
+  <!-- Destination Detail & Cost Customizer Modal -->
+  <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" aria-hidden="true">
+    <div class="modal modal-2xl">
+      <button class="modal-close" data-close-modal="detailModal" type="button" aria-label="Đóng">✕</button>
+      <div id="detailModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Compare Modal -->
+  <div class="modal-backdrop" id="compareModal" role="dialog" aria-modal="true" aria-labelledby="compareModalTitle" aria-hidden="true">
+    <div class="modal modal-2xl">
+      <div class="modal-header">
+        <h2 id="compareModalTitle">⚖️ Bảng so sánh chuyên sâu các điểm đến</h2>
+        <button class="modal-close-inline" data-close-modal="compareModal" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body" id="compareModalBody"></div>
+    </div>
+  </div>
+
+  <!-- "Đi đại đi!" Roulette Modal -->
+  <div class="modal-backdrop" id="rouletteModal" role="dialog" aria-modal="true" aria-labelledby="rouletteTitle" aria-hidden="true">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2 id="rouletteTitle">🎲 Đi đại đi! — Vòng quay chốt kèo</h2>
+        <button class="modal-close-inline" data-close-modal="rouletteModal" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body roulette-body">
+        <p class="roulette-desc">Phân vân giữa 25 điểm đến? Chọn phạm vi rồi quay ngay — ViVu sẽ chốt giúp bạn kèm lịch trình chi tiết!</p>
+
+        <div class="chip-group roulette-filters" id="rouletteFilterGroup">
+          <button type="button" class="chip active" data-rfilter="all">🌍 Tất cả (25)</button>
+          <button type="button" class="chip" data-rfilter="vietnam">🇻🇳 Chỉ Việt Nam</button>
+          <button type="button" class="chip" data-rfilter="international">✈️ Chỉ Quốc tế</button>
+          <button type="button" class="chip" data-rfilter="budget">💸 Dưới 6 triệu</button>
+        </div>
+
+        <div class="roulette-stage" id="rouletteStage">
+          <div class="roulette-placeholder">
+            <span class="roulette-big-icon">🧭</span>
+            <p>Nhấn nút quay bên dưới để bắt đầu!</p>
+          </div>
+        </div>
+
+        <div class="roulette-actions">
+          <button class="btn btn-accent btn-lg" id="spinRouletteBtn" type="button">🎲 Quay ngay!</button>
+          <button class="btn btn-primary btn-lg hidden" id="viewRouletteResultBtn" type="button">Xem cẩm nang & lịch trình →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wishlist Slide-over Drawer -->
+  <div class="drawer-backdrop" id="wishlistDrawer" role="dialog" aria-modal="true" aria-labelledby="wishlistTitle" aria-hidden="true">
+    <div class="drawer">
+      <div class="drawer-header">
+        <h2 id="wishlistTitle">❤️ Danh sách yêu thích</h2>
+        <button class="modal-close-inline" data-close-drawer="wishlistDrawer" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div class="drawer-body" id="wishlistBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p><strong>ViVu.</strong> — Cẩm nang du lịch thực chiến 25 điểm đến Việt Nam & Quốc tế.</p>
+      <p class="muted">Ảnh thực tế theo từng địa danh (nguồn Wikimedia Commons CC) • Giá vé & chi phí tinh chỉnh linh hoạt.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
