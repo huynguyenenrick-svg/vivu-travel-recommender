@@ -1411,7 +1411,7 @@ function openDetailModal(destId, jumpSection = null) {
 
       <strong style="font-size:0.86rem;display:block;margin-bottom:8px;">3. Chọn gu ăn mặc của bạn:</strong>
       <div class="vibe-grid" id="outfitVibeGrid">
-        ${OUTFIT_VIBES.map((v) => {
+        ${rec.audienceVibes.map((v) => {
           const isBest = rec.recommendedVibes.includes(v.id);
           return `
             <button type="button" class="vibe-card-btn ${v.id === rec.activeVibe ? 'active' : ''}" data-vibe="${v.id}">
@@ -1492,7 +1492,7 @@ function openDetailModal(destId, jumpSection = null) {
           <p>${rec.formula.top}</p>
         </div>
         <div class="formula-box">
-          <h5>👖 Quần / Chân váy (${bottomSw.name})</h5>
+          <h5>👖 ${isFemale ? 'Quần / Chân váy' : rec.audience === 'male' ? 'Quần' : 'Quần / Váy đôi'} (${bottomSw.name})</h5>
           <p>${rec.formula.bottom}</p>
         </div>
         <div class="formula-box">
@@ -1520,7 +1520,7 @@ function openDetailModal(destId, jumpSection = null) {
               </span>
             </div>
             <strong style="font-size:0.82rem;color:var(--ink);">${dl.title}</strong>
-            <p style="font-size:0.79rem;color:var(--ink-muted);margin:0;">👗 ${dl.outfitAdvice}</p>
+            <p style="font-size:0.79rem;color:var(--ink-muted);margin:0;">${rec.audience === 'male' ? '👔' : isCouple ? '💑' : '👗'} ${dl.outfitAdvice}</p>
             <div style="font-size:0.76rem;color:var(--primary);font-weight:600;">👟 ${dl.shoeAdvice}</div>
           </div>
         `

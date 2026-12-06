@@ -10,13 +10,85 @@ export const OUTFIT_AUDIENCES = [
 ];
 
 export const OUTFIT_VIBES = [
-  { id: 'vintage', label: 'Nàng thơ / Vintage', icon: '🎞️', short: 'Nhẹ nhàng, hoài cổ, thơ mộng' },
-  { id: 'minimalist', label: 'Minimalist / Hàn Quốc', icon: '🤍', short: 'Tối giản, thanh thoát, tinh tế' },
-  { id: 'resort', label: 'Biển Resort / Phóng khoáng', icon: '🌴', short: 'Bay bổng, thoáng mát, nổi bật' },
-  { id: 'streetwear', label: 'Streetwear / Cá tính', icon: '🧢', short: 'Năng động, trẻ trung, chất lừ' },
-  { id: 'outdoor', label: 'Outdoor / Phượt chất', icon: '🥾', short: 'Gorpcore, gọn nhẹ, bền bỉ' },
-  { id: 'oldmoney', label: 'Old Money / Sang trọng', icon: '👑', short: 'Lịch lãm, cổ điển, sang chảnh' }
+  {
+    id: 'vintage',
+    label: 'Nàng thơ / Vintage',
+    short: 'Nhẹ nhàng, hoài cổ, thơ mộng',
+    byAudience: {
+      female: { label: 'Nàng thơ / Vintage', short: 'Nhẹ nhàng, hoài cổ, thơ mộng' },
+      male: { label: 'Retro / Lãng tử', short: 'Cổ điển, trầm ấm, chất phim nhựa' },
+      couple: { label: 'Vintage Đôi / Hoài cổ', short: 'Tình tứ, cổ điển, đồng điệu màu' }
+    },
+    icon: '🎞️'
+  },
+  {
+    id: 'minimalist',
+    label: 'Minimalist / Hàn Quốc',
+    short: 'Tối giản, thanh thoát, tinh tế',
+    byAudience: {
+      female: { label: 'Minimalist / Hàn Quốc', short: 'Tối giản, thanh thoát, tinh tế' },
+      male: { label: 'Minimalist / Smart Casual', short: 'Tối giản, gọn gàng, nam tính' },
+      couple: { label: 'Minimalist Đôi / Đảo màu', short: 'Tối giản, tinh tế, cực ăn ý' }
+    },
+    icon: '🤍'
+  },
+  {
+    id: 'resort',
+    label: 'Biển Resort / Phóng khoáng',
+    short: 'Bay bổng, thoáng mát, nổi bật',
+    byAudience: {
+      female: { label: 'Biển Resort / Bay bổng', short: 'Thướt tha, thoáng mát, nổi bật' },
+      male: { label: 'Biển Resort / Phóng khoáng', short: 'Linen mát mẻ, thoải mái, cuốn hút' },
+      couple: { label: 'Resort Đôi / Biển Xanh', short: 'Phóng khoáng, nhẹ nhàng, lãng mạn' }
+    },
+    icon: '🌴'
+  },
+  {
+    id: 'streetwear',
+    label: 'Streetwear / Cá tính',
+    short: 'Năng động, trẻ trung, chất lừ',
+    byAudience: {
+      female: { label: 'Streetwear / Cá tính', short: 'Năng động, trẻ trung, chất lừ' },
+      male: { label: 'Streetwear / Bụi bặm', short: 'Năng động, trẻ trung, cực chất' },
+      couple: { label: 'Streetwear Đôi / Cá tính', short: 'Năng động, đồng vibe, cực ngầu' }
+    },
+    icon: '🧢'
+  },
+  {
+    id: 'outdoor',
+    label: 'Outdoor / Phượt chất',
+    short: 'Gorpcore, gọn nhẹ, bền bỉ',
+    byAudience: {
+      female: { label: 'Outdoor / Phượt chất', short: 'Gorpcore, gọn nhẹ, bền bỉ' },
+      male: { label: 'Outdoor / Phượt thủ', short: 'Gorpcore, mạnh mẽ, bền bỉ' },
+      couple: { label: 'Outdoor Đôi / Khám phá', short: 'Gorpcore, năng động, đồng hành' }
+    },
+    icon: '🥾'
+  },
+  {
+    id: 'oldmoney',
+    label: 'Old Money / Sang trọng',
+    short: 'Lịch lãm, cổ điển, sang chảnh',
+    byAudience: {
+      female: { label: 'Old Money / Thanh lịch', short: 'Cổ điển, quý phái, sang chảnh' },
+      male: { label: 'Old Money / Quý ông', short: 'Lịch lãm, cổ điển, chuẩn tinh tế' },
+      couple: { label: 'Old Money Đôi / Sang trọng', short: 'Lịch lãm, cổ điển, đẳng cấp' }
+    },
+    icon: '👑'
+  }
 ];
+
+export function getVibesForAudience(audience = 'female') {
+  return OUTFIT_VIBES.map((v) => {
+    const custom = v.byAudience?.[audience];
+    return {
+      id: v.id,
+      icon: v.icon,
+      label: custom?.label || v.label,
+      short: custom?.short || v.short
+    };
+  });
+}
 
 export const WEATHER_MODES = [
   { id: 'auto', label: 'Tự động theo tháng đi', icon: '📅' },
@@ -532,7 +604,8 @@ export function getOutfitRecommendation(dest, audience = 'female', vibe = null, 
   const dayLookbook = buildDayByDayLookbook(dest, formula, palette, audience, activeVibe);
   const capsule = buildCapsuleWardrobe(days, effectiveClimate, audience, activeVibe);
 
-  const vibeLabel = OUTFIT_VIBES.find((v) => v.id === activeVibe)?.label || activeVibe;
+  const audienceVibes = getVibesForAudience(audience);
+  const vibeLabel = audienceVibes.find((v) => v.id === activeVibe)?.label || activeVibe;
   const audienceLabel = OUTFIT_AUDIENCES.find((a) => a.id === audience)?.label || audience;
   const pinterestQuery =
     audience === 'couple'
@@ -552,6 +625,7 @@ export function getOutfitRecommendation(dest, audience = 'female', vibe = null, 
     recommendedVibes: profile.recommendedVibes,
     activeVibe,
     vibeLabel,
+    audienceVibes,
     audience,
     audienceLabel,
     palette,
