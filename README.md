@@ -74,6 +74,11 @@ Sau đó mở trình duyệt tại địa chỉ: `http://localhost:8080`
 
 ## 🛠️ Công Nghệ Sử Dụng
 - **Frontend:** HTML5, CSS3 (Custom Properties, Grid/Flexbox, `backdrop-filter` Liquid Glass), JavaScript ES6+ Modules.
-- **Trực quan hóa:** Inline SVG Donut Chart động, HTML5 Canvas Confetti.
-- **Lưu trữ phía client:** `localStorage` (Wishlist, tùy chỉnh ngân sách, hành trình đa điểm, checklist hành lý).
+- **Trực quan hóa & Tính năng nổi bật (WOW Suite):**
+  - **Bản đồ tương tác trực tiếp (Leaflet + OpenStreetMap):** 32 ghim ảnh thật, tự vẽ đường nối cong phát sáng kèm tính tổng quãng đường (km) và đồng bộ Sáng/Tối.
+  - **Trợ lý AI Prompt 1 câu nói:** Phân tích câu tiếng Việt tự nhiên (số người, nơi xuất phát, số ngày, ngân sách, phương tiện, vùng miền) và dựng trọn hành trình tức thì.
+  - **Xuất ảnh Vé Hành Trình / Travel Poster PNG (HTML5 Canvas):** 2 khổ Story (9:16) & Boarding Pass / Slide (3:2) tải về chất lượng cao.
+  - **Studio Phối Đồ Flatlay SVG tương tác & Tủ đồ Capsule:** Tự mix màu áo/quần/khoác trên nền địa danh thật kèm chấm điểm độ ăn ảnh, Lookbook từng ngày & lưu ý nên tránh.
+  - **Chế độ Dark / Light Liquid Glass & hiệu ứng nghiêng thẻ 3D mượt.**
+- **Lưu trữ phía client:** `localStorage` (Wishlist, tùy chỉnh ngân sách, hành trình đa điểm, checklist hành lý, chế độ Sáng/Tối) + chia sẻ hành trình qua URL Hash (`#trip=...`).
 - **Triển khai (Deployment):** Netlify Static Hosting.

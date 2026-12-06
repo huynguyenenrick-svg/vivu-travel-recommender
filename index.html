@@ -7,7 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;1,600;1,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
 </head>
 <body>
   <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
@@ -22,11 +24,15 @@
 
       <nav class="nav-links" aria-label="Điều hướng chính">
         <a href="#multi-trip-section" class="nav-link">Ghép đa điểm</a>
+        <a href="#live-map-section" class="nav-link">Bản đồ sống</a>
         <a href="#quiz-section" class="nav-link">Bộ lọc</a>
         <a href="#explore-section" class="nav-link">32 Điểm đến</a>
       </nav>
 
       <div class="nav-actions">
+        <button class="btn btn-glass-light btn-sm icon-badge-btn" id="themeToggleBtn" type="button" title="Đổi giao diện Sáng / Tối Liquid Glass" aria-label="Đổi chế độ Sáng/Tối">
+          <span id="themeToggleIcon">🌙</span>
+        </button>
         <button class="btn btn-primary btn-sm icon-badge-btn" id="openTripNavBtn" type="button" aria-label="Hành trình đa điểm của tôi">
           <span>🗺️</span>
           <span class="btn-label">Hành trình</span>
@@ -63,8 +69,29 @@
           lên kế hoạch chuẩn từng giờ.
         </h1>
         <p class="hero-cinema-sub">
-          Cẩm nang du lịch thực chiến với địa chỉ quán ngon thật, bảng giá vé tích hợp dự toán chi phí, công cụ phối đồ theo thời tiết & kết nối đặt phòng 1 chạm Booking, Agoda, TripAdvisor, Klook.
+          Cẩm nang du lịch thực chiến với bản đồ tương tác 32 địa danh, trợ lý lên lịch trình 1 câu nói, phối đồ Flatlay theo gu & xuất ảnh vé hành trình PNG.
         </p>
+
+        <!-- AI Smart Prompt Planner Bar -->
+        <form class="hero-ai-box" id="aiPromptForm" autocomplete="off">
+          <div class="hero-ai-input-row">
+            <span class="hero-ai-sparkle" aria-hidden="true">✨</span>
+            <input
+              type="text"
+              id="aiPromptInput"
+              placeholder="Gõ 1 câu: VD '2 người từ TP.HCM đi Tây Nguyên 6 ngày 6tr bằng xe máy'..."
+              aria-label="Mô tả chuyến đi mong muốn"
+            />
+            <button type="submit" class="btn btn-accent btn-sm hero-ai-submit">🤖 Thiết kế ngay</button>
+          </div>
+          <div class="hero-ai-samples" id="aiPromptSamples">
+            <button type="button" class="ai-sample-chip" data-ai-sample="2 người từ TP.HCM đi Tây Nguyên 6 ngày 6 triệu bằng xe máy">🌲 Tây Nguyên 6N xe máy</button>
+            <button type="button" class="ai-sample-chip" data-ai-sample="4 bạn từ Hà Nội săn mây Đông Bắc 5 ngày tiết kiệm">🏔️ Đông Bắc 5N từ HN</button>
+            <button type="button" class="ai-sample-chip" data-ai-sample="Cặp đôi đi biển miền Trung 5 ngày 8 triệu">🏖️ Biển Miền Trung</button>
+            <button type="button" class="ai-sample-chip" data-ai-sample="Đi Nhật – Hàn 8 ngày từ TP.HCM">🌸 Nhật – Hàn 8N</button>
+          </div>
+          <div class="hero-ai-result hidden" id="aiPromptResult"></div>
+        </form>
 
         <div class="hero-cta-row">
           <button class="btn btn-accent btn-lg hero-glow-btn" id="heroMultiTripBtn" type="button">🗺️ Ghép hành trình đa điểm</button>
@@ -198,6 +225,31 @@
         </div>
         <div class="preset-routes-grid" id="presetRoutesGrid">
           <!-- Rendered by JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Live Vietnam & World Route Map -->
+  <section class="live-map-section reveal-on-scroll" id="live-map-section">
+    <div class="container">
+      <div class="live-map-shell liquid-glass">
+        <div class="live-map-header">
+          <div>
+            <span class="section-eyebrow">🗺️ BẢN ĐỒ TƯƠNG TÁC TRỰC TIẾP • 32 GHIM ẢNH ĐỊA DANH</span>
+            <h2>Chạm ghim khám phá, <span class="serif-inline">vẽ tuyến phát sáng theo km</span></h2>
+            <p class="muted">Bấm vào bất kỳ ảnh địa danh nào để xem cẩm nang hoặc ghép ngay vào cung đường — tuyến đa điểm tự động vẽ đường nối kèm quãng đường thực tế.</p>
+          </div>
+          <div class="day-filter-pills" id="mapScopePills">
+            <button type="button" class="day-pill-btn active" data-map-scope="vietnam">🇻🇳 Toàn Việt Nam</button>
+            <button type="button" class="day-pill-btn" data-map-scope="north">🏔️ Miền Bắc</button>
+            <button type="button" class="day-pill-btn" data-map-scope="highlands">🌲 Tây Nguyên</button>
+            <button type="button" class="day-pill-btn" data-map-scope="world">🌏 Toàn cầu</button>
+          </div>
+        </div>
+        <div class="live-map-stage">
+          <div id="vivuLiveMap" class="vivu-live-map"></div>
+          <div id="liveMapRouteHud" class="live-map-hud hidden"></div>
         </div>
       </div>
     </div>
@@ -459,6 +511,31 @@
         <div class="roulette-actions">
           <button class="btn btn-accent btn-lg" id="spinRouletteBtn" type="button">🎲 Quay ngay!</button>
           <button class="btn btn-primary btn-lg hidden" id="viewRouletteResultBtn" type="button">Xem cẩm nang & lịch trình →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Poster / Boarding Pass PNG Generator Modal -->
+  <div class="modal-backdrop" id="posterModal" role="dialog" aria-modal="true" aria-labelledby="posterModalTitle" aria-hidden="true">
+    <div class="modal modal-lg liquid-modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="posterModalTitle">🎟️ Xuất ảnh Vé Hành Trình / Travel Poster (PNG)</h2>
+          <p class="muted" style="font-size:0.82rem;">Tải ảnh sắc nét để đăng Story Facebook/Instagram hoặc chèn trực tiếp vào slide báo cáo</p>
+        </div>
+        <button class="modal-close-inline" data-close-modal="posterModal" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body poster-modal-body">
+        <div class="poster-toolbar">
+          <div class="mt-mini-pills" id="posterFormatPills">
+            <button type="button" class="mt-mini-pill active" data-poster-fmt="story">📱 Khổ Story (9:16)</button>
+            <button type="button" class="mt-mini-pill" data-poster-fmt="card">🎫 Khổ Vé / Slide Báo Cáo (3:2)</button>
+          </div>
+          <button type="button" class="btn btn-accent btn-sm" id="downloadPosterPngBtn">⬇️ Tải ảnh PNG chất lượng cao</button>
+        </div>
+        <div class="poster-canvas-wrap">
+          <canvas id="travelPosterCanvas"></canvas>
         </div>
       </div>
     </div>

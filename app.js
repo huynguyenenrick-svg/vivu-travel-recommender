@@ -37,6 +37,9 @@ import {
   encodeMultiTripShareHash,
   decodeMultiTripShareHash
 } from './utils/multiTrip.js';
+import { parseTravelPrompt } from './utils/smartPrompt.js';
+import { createViVuLiveMap, computeRouteDistanceKm } from './utils/interactiveMap.js';
+import { renderTravelPosterCanvas } from './utils/posterGenerator.js';
 
 const MAX_SLIDER_BUDGET = 70000000;
 
@@ -73,6 +76,7 @@ const state = {
   outfitPrefs: loadStorage('vivu_outfit_prefs_v1', { audience: 'female', vibe: null }),
   checkInDate: loadStorage('vivu_checkin_date_v1', getDefaultCheckInDate(14)),
   originCity: loadStorage('vivu_origin_city_v1', 'hcm'),
+  theme: loadStorage('vivu_theme_v1', 'light'),
   multiTrip: normalizeMultiTripState(loadStorage('vivu_multi_trip_v1', { stops: [], people: 2, rooms: 1, tier: 'standard' })),
   multiTripUI: { expandedStops: {}, itineraryFilter: 'all', openAddSlotDay: null },
   compare: [],
@@ -655,7 +659,7 @@ function closeOverlay(id) {
   if (!el) return;
   el.classList.remove('is-open');
   el.setAttribute('aria-hidden', 'true');
-  const anyOpen = ['detailModal', 'compareModal', 'rouletteModal', 'tripBuilderModal', 'wishlistDrawer'].some((mId) =>
+  const anyOpen = ['detailModal', 'compareModal', 'rouletteModal', 'tripBuilderModal', 'posterModal', 'wishlistDrawer'].some((mId) =>
     document.getElementById(mId)?.classList.contains('is-open')
   );
   if (!anyOpen) {
@@ -766,6 +770,7 @@ function openDetailModal(destId, jumpSection = null) {
             </div>
             <button type="button" class="btn btn-outline btn-xs" id="copyItineraryBtn">📋 Sao chép lịch trình</button>
             <button type="button" class="btn btn-outline btn-xs" id="printDetailPdfBtn">🖨️ In / Lưu PDF</button>
+            <button type="button" class="btn btn-accent btn-xs" id="openDetailPosterBtn">🎟️ Xuất Poster PNG</button>
           </div>
         </div>
 
@@ -1988,6 +1993,30 @@ function openDetailModal(destId, jumpSection = null) {
     });
   });
 
+  // Export Boarding Pass / Travel Poster PNG for Single Destination
+  document.getElementById('openDetailPosterBtn')?.addEventListener('click', () => {
+    const calc = computePlanBreakdown(dest, plan);
+    const curOpt = calc.transportOpt;
+    const originName = getOriginMeta(state.originCity).label;
+    const km = dest.region === 'vietnam' ? computeRouteDistanceKm([dest.id], state.originCity, true) : 0;
+    openPosterModal({
+      slug: dest.id,
+      badge: `${dest.region === 'vietnam' ? 'VIỆT NAM' : dest.country.toUpperCase()} • ${calc.days}N${calc.nights}Đ`,
+      title: dest.name,
+      subtitle: dest.tagline,
+      images: [dest.image],
+      durationText: `${calc.days} Ngày ${calc.nights} Đêm`,
+      dateText: `Khởi hành ${state.checkInDate}`,
+      originText: `Từ ${originName}`,
+      transportText: `${curOpt.icon} ${curOpt.label}`,
+      perPersonText: `${formatVND(calc.perPerson)} / người`,
+      groupText: `Nhóm ${calc.people} người: ${formatVND(calc.grandTotal)}`,
+      stopsText: `${dest.subRegion}`,
+      distanceText: km > 0 ? `Quãng đường ~${km.toLocaleString('vi-VN')} km` : `Chuyến bay quốc tế`,
+      highlights: (dest.itinerary || []).map((d) => `Ngày ${d.day}: ${d.title}`)
+    });
+  });
+
   // Interactive Packing Checklist Persistence
   document.getElementById('packingChecklistBox')?.addEventListener('change', (e) => {
     const chk = e.target.closest('[data-pack-idx]');
@@ -2676,11 +2705,18 @@ function spinRoulette() {
 // =========================================================
 // MULTI-DESTINATION TRIP BUILDER ("GHÉP CUNG ĐƯỜNG ĐA ĐIỂM")
 // =========================================================
-function saveMultiTrip() {
+function saveMultiTrip(fitMap = false) {
   saveStorage('vivu_multi_trip_v1', state.multiTrip);
   updateBadges('tripCountNav');
   renderTripDock();
   renderDestinations(false);
+  if (liveMapInstance) {
+    liveMapInstance.drawRoute(
+      (state.multiTrip.stops || []).map((s) => s.id),
+      state.originCity,
+      { fitView: fitMap }
+    );
+  }
 }
 
 function addStopToTrip(destId, customDays = null) {
@@ -3198,6 +3234,7 @@ function renderTripBuilderBody() {
                 : '🗺️ Xem tuyến Google Maps ↗'
             }
           </a>
+          <button type="button" class="btn btn-accent btn-xs" id="openMultiPosterBtn">🎟️ Xuất Poster PNG</button>
           <button type="button" class="btn btn-outline btn-xs" id="shareMultiTripBtn">🔗 Chia sẻ link</button>
           <button type="button" class="btn btn-outline btn-xs" id="printMultiTripPdfBtn">🖨️ In / Lưu PDF</button>
           <button type="button" class="btn btn-primary btn-xs" id="copyMultiTripBtn">📋 Sao chép text</button>
@@ -3882,6 +3919,35 @@ function bindTripBuilderEvents(body, calc) {
     });
   });
 
+  // Export Multi-Destination Boarding Pass / Poster PNG
+  body.querySelector('#openMultiPosterBtn')?.addEventListener('click', () => {
+    if (!calc) return;
+    const originName = getOriginMeta(state.originCity).label;
+    const stopIds = calc.stops.map((s) => s.dest.id);
+    const allVN = calc.stops.every((s) => s.dest.region === 'vietnam');
+    const km = computeRouteDistanceKm(stopIds, state.originCity, allVN);
+    const shortChain = calc.stops.map((s) => s.dest.name.split('–')[0].trim()).join(' → ');
+    openPosterModal({
+      slug: stopIds.join('-'),
+      badge: `LIÊN TUYẾN ${calc.stops.length} ĐIỂM • ${calc.totalDays}N${calc.totalNights}Đ`,
+      title: shortChain,
+      subtitle: calc.stops.map((s) => `${s.dest.name.split('–')[0].trim()} (${s.days}N)`).join(' • '),
+      images: calc.stops.map((s) => s.dest.image),
+      durationText: `${calc.totalDays} Ngày ${calc.totalNights} Đêm`,
+      dateText: `${calc.stops[0].checkIn} → ${calc.stops[calc.stops.length - 1].checkOut}`,
+      originText: `Từ ${originName}`,
+      transportText: `${calc.outboundOpt.icon} ${calc.outboundOpt.label}`,
+      perPersonText: `${formatVND(calc.perPerson)} / người`,
+      groupText: `Nhóm ${calc.people} người: ${formatVND(calc.grandTotal)}`,
+      stopsText: `${calc.stops.length} điểm dừng`,
+      distanceText: `Tổng tuyến ~${km.toLocaleString('vi-VN')} km`,
+      highlights: calc.combinedTimeline
+        .filter((e) => e.type === 'day')
+        .slice(0, 5)
+        .map((e) => `Ngày ${e.globalDay} (${e.dest.name.split('–')[0].trim()}): ${e.title}`)
+    });
+  });
+
   // Shareable Link (#trip=...)
   body.querySelector('#shareMultiTripBtn')?.addEventListener('click', async () => {
     if (!calc) return;
@@ -3990,6 +4056,13 @@ function setOriginCity(newOriginId, fromBuilder = false) {
   renderPresetRoutes();
   renderTripDock();
   renderDestinations(false);
+  if (liveMapInstance) {
+    liveMapInstance.drawRoute(
+      (state.multiTrip.stops || []).map((s) => s.id),
+      state.originCity,
+      { fitView: false }
+    );
+  }
   if (fromBuilder || document.getElementById('tripBuilderModal')?.classList.contains('is-open')) {
     renderTripBuilderBody();
   }
@@ -4048,6 +4121,167 @@ function hydrateSharedTripFromHash() {
   syncOriginUI();
   openTripBuilderModal();
   showToast('🔗 Đã mở hành trình đa điểm được chia sẻ!');
+}
+
+// =========================================================
+// WOW SUITE: DARK/LIGHT GLASS, LIVE MAP, AI PROMPT, POSTER PNG & 3D TILT
+// =========================================================
+let liveMapInstance = null;
+let currentPosterData = null;
+let currentPosterFormat = 'story';
+
+function applyTheme(theme) {
+  const safe = theme === 'dark' ? 'dark' : 'light';
+  state.theme = safe;
+  document.documentElement.dataset.theme = safe;
+  saveStorage('vivu_theme_v1', safe);
+  const icon = document.getElementById('themeToggleIcon');
+  if (icon) icon.textContent = safe === 'dark' ? '☀️' : '🌙';
+  liveMapInstance?.setTheme(safe);
+}
+
+function initLiveMap() {
+  if (typeof window.L === 'undefined') {
+    setTimeout(initLiveMap, 250);
+    return;
+  }
+  liveMapInstance = createViVuLiveMap('vivuLiveMap', {
+    destinations: DESTINATIONS,
+    formatVND,
+    onOpenDetail: (id) => openDetailModal(id),
+    onToggleTrip: (id) => toggleStopInTrip(id)
+  });
+  if (liveMapInstance && (state.multiTrip.stops || []).length > 0) {
+    liveMapInstance.drawRoute(
+      state.multiTrip.stops.map((s) => s.id),
+      state.originCity,
+      { fitView: false }
+    );
+  }
+}
+
+async function openPosterModal(posterData) {
+  currentPosterData = posterData;
+  const canvas = document.getElementById('travelPosterCanvas');
+  if (!canvas) return;
+  openOverlay('posterModal');
+  await renderTravelPosterCanvas(canvas, currentPosterData, currentPosterFormat);
+}
+
+function runAiSmartPrompt(rawText) {
+  const resultBox = document.getElementById('aiPromptResult');
+  const parsed = parseTravelPrompt(rawText, DESTINATIONS, PRESET_MULTI_TRIPS);
+  if (!parsed) {
+    showToast('Nhập mô tả chuyến đi bạn muốn trước nhé!');
+    return;
+  }
+
+  // Apply origin if mentioned
+  if (parsed.originCity) {
+    setOriginCity(parsed.originCity, false);
+  }
+
+  // Render parsed NLP chips cleanly
+  if (resultBox) {
+    resultBox.classList.remove('hidden');
+    const chipsHTML = parsed.tags.length
+      ? parsed.tags.map((t) => `<span class="ai-parsed-tag">${t}</span>`).join('')
+      : '<span class="ai-parsed-tag">✨ Đã tối ưu theo yêu cầu</span>';
+    resultBox.innerHTML = `<strong>🤖 ViVu đã hiểu:</strong> ${chipsHTML}`;
+  }
+
+  // If multi-stop route matched -> construct & open Trip Builder + fly live map!
+  if (parsed.customStops && parsed.customStops.length >= 2) {
+    const ppl = parsed.people || state.multiTrip.people || 2;
+    const rooms = Math.max(1, Math.ceil(ppl / 2));
+    const nextTrip = normalizeMultiTripState({
+      stops: parsed.customStops,
+      people: ppl,
+      rooms,
+      tier: parsed.tier || 'standard',
+      targetPerPerson: parsed.maxBudget || 0,
+      outboundMode: parsed.transportMode || null,
+      returnMode: parsed.transportMode || null,
+      legOverrides: {}
+    });
+
+    // Auto-sync personal motorbike/car legs across the route
+    if (parsed.transportMode === 'motorbike' || parsed.transportMode === 'car') {
+      const probe = computeMultiTripPlan(nextTrip, DESTINATIONS, state.checkInDate, state.originCity);
+      if (probe) {
+        probe.legs.forEach((leg) => {
+          const opt = leg.options.find((o) => o.id === parsed.transportMode || o.modeId === parsed.transportMode);
+          if (opt) nextTrip.legOverrides[leg.pairKey] = { optionId: opt.id };
+        });
+      }
+    }
+
+    state.multiTrip = nextTrip;
+    saveMultiTrip(true);
+    openTripBuilderModal();
+    showToast('🤖 Đã dựng trọn hành trình đa điểm theo yêu cầu của bạn!');
+    return;
+  }
+
+  // Otherwise apply filters cleanly to the destination catalog & scroll to results
+  if (parsed.region) state.region = parsed.region;
+  if (parsed.maxBudget) state.maxBudget = parsed.maxBudget;
+  if (parsed.transportMode) state.transportMode = parsed.transportMode;
+  if (parsed.styles.length) state.styles = [...parsed.styles];
+  if (parsed.matchedDestIds.length === 1) {
+    openDetailModal(parsed.matchedDestIds[0]);
+    return;
+  }
+
+  syncGlobalBudgetUI();
+  renderDestinations(true);
+  document.getElementById('explore-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showToast('🤖 Đã lọc & chấm điểm % hợp gu theo yêu cầu của bạn!');
+}
+
+function initScrollRevealAnd3DTilt() {
+  // Smooth Scroll Reveal
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08 }
+    );
+    document.querySelectorAll('.reveal-on-scroll').forEach((el) => io.observe(el));
+  } else {
+    document.querySelectorAll('.reveal-on-scroll').forEach((el) => el.classList.add('is-visible'));
+  }
+
+  // Subtle Apple-style 3D Card Tilt on desktop pointer hover
+  let activeTiltCard = null;
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const card = e.target.closest?.('.dest-card, .preset-route-card');
+    if (activeTiltCard && activeTiltCard !== card) {
+      activeTiltCard.style.transform = '';
+      activeTiltCard = null;
+    }
+    if (!card) return;
+    activeTiltCard = card;
+    const rect = card.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+    const py = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+    const rx = (-py * 6).toFixed(2);
+    const ry = (px * 6).toFixed(2);
+    card.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-5px)`;
+  });
+  document.addEventListener('pointerout', (e) => {
+    if (activeTiltCard && !activeTiltCard.contains(e.relatedTarget)) {
+      activeTiltCard.style.transform = '';
+      activeTiltCard = null;
+    }
+  });
 }
 
 // =========================================================
@@ -4119,6 +4353,57 @@ function initEvents() {
     const btn = e.target.closest('[data-origin-city]');
     if (!btn) return;
     setOriginCity(btn.dataset.originCity, false);
+  });
+
+  // Dark / Light Liquid Glass Theme Toggle
+  document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+    applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+    showToast(state.theme === 'dark' ? '🌙 Đã bật chế độ Dark Liquid Glass!' : '☀️ Đã chuyển sang chế độ Light Liquid Glass!');
+  });
+
+  // Hero AI Smart Prompt Form & Sample Chips
+  document.getElementById('aiPromptForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('aiPromptInput');
+    runAiSmartPrompt(inp?.value || '');
+  });
+
+  document.getElementById('aiPromptSamples')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ai-sample]');
+    if (!btn) return;
+    const inp = document.getElementById('aiPromptInput');
+    if (inp) inp.value = btn.dataset.aiSample;
+    runAiSmartPrompt(btn.dataset.aiSample);
+  });
+
+  // Interactive Live Map Scope Switcher
+  document.getElementById('mapScopePills')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-map-scope]');
+    if (!btn) return;
+    document.querySelectorAll('#mapScopePills .day-pill-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    liveMapInstance?.focusView(btn.dataset.mapScope);
+  });
+
+  // Poster PNG Modal Format Toggle & Download
+  document.getElementById('posterFormatPills')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-poster-fmt]');
+    if (!btn || !currentPosterData) return;
+    currentPosterFormat = btn.dataset.posterFmt;
+    document.querySelectorAll('#posterFormatPills [data-poster-fmt]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const canvas = document.getElementById('travelPosterCanvas');
+    if (canvas) await renderTravelPosterCanvas(canvas, currentPosterData, currentPosterFormat);
+  });
+
+  document.getElementById('downloadPosterPngBtn')?.addEventListener('click', () => {
+    const canvas = document.getElementById('travelPosterCanvas');
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = `vivu-poster-${currentPosterData?.slug || 'trip'}-${currentPosterFormat}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast('⬇️ Đã tải xuống ảnh Vé Hành Trình PNG chất lượng cao!');
   });
 
   document.querySelectorAll('.quiz-grid .chip-group').forEach((group) => {
@@ -4374,7 +4659,7 @@ function initEvents() {
     btn.addEventListener('click', () => closeOverlay(btn.dataset.closeDrawer));
   });
 
-  ['detailModal', 'compareModal', 'rouletteModal', 'tripBuilderModal', 'wishlistDrawer'].forEach((id) => {
+  ['detailModal', 'compareModal', 'rouletteModal', 'tripBuilderModal', 'posterModal', 'wishlistDrawer'].forEach((id) => {
     document.getElementById(id).addEventListener('click', (e) => {
       if (e.target.id === id) closeOverlay(id);
     });
@@ -4382,7 +4667,7 @@ function initEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      ['detailModal', 'compareModal', 'rouletteModal', 'tripBuilderModal', 'wishlistDrawer'].forEach((id) => {
+      ['detailModal', 'compareModal', 'rouletteModal', 'tripBuilderModal', 'posterModal', 'wishlistDrawer'].forEach((id) => {
         if (document.getElementById(id).classList.contains('is-open')) closeOverlay(id);
       });
     }
@@ -4390,6 +4675,7 @@ function initEvents() {
 }
 
 // Boot
+applyTheme(state.theme);
 syncOriginUI();
 updateBadges();
 syncGlobalBudgetUI();
@@ -4398,4 +4684,6 @@ renderTripDock();
 renderDestinations(true);
 renderCompareBar();
 initEvents();
+initScrollRevealAnd3DTilt();
+initLiveMap();
 hydrateSharedTripFromHash();
