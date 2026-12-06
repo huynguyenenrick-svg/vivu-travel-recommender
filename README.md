@@ -36,10 +36,13 @@ vivu-travel-recommender/
 ├── index.html                 # Cấu trúc trang, Navbar Liquid Glass, Hero, Bộ lọc & các Modal
 ├── styles.css                 # Hệ thống thiết kế Liquid Glass, Specular Glare & Responsive
 ├── app.js                     # Logic chấm điểm gợi ý, quản lý trạng thái, Studio & Trip Builder
-├── netlify.toml               # Cấu hình triển khai tĩnh trên Netlify
+├── netlify.toml               # Cấu hình triển khai tĩnh & Serverless Functions trên Netlify
+├── netlify/
+│   └── functions/
+│       └── live-prices.mts    # Netlify Serverless Function (/api/live-prices) gọi SerpApi Google Flights & Hotels
 ├── data/
 │   ├── constants.js           # Nhãn hiển thị (mùa, phong cách, ngân sách, tháng)
-│   ├── destinations.js        # Tổng hợp 25 điểm đến & ánh xạ ảnh địa danh
+│   ├── destinations.js        # Tổng hợp 32 điểm đến & ánh xạ ảnh địa danh
 │   ├── vn-north-central.js    # 7 điểm miền Bắc & Bắc Trung Bộ
 │   ├── vn-expansion.js        # 7 điểm mở rộng khắp VN (Cao Bằng, Tà Xùa–MCC, Phong Nha, Măng Đen, BMT, Vĩnh Hy, Cần Thơ)
 │   ├── vn-south-islands.js    # 7 điểm miền Nam, Tây Nguyên & Hải đảo
@@ -49,6 +52,11 @@ vivu-travel-recommender/
 │   ├── multiTrip.js           # Bộ máy ghép cung đường đa điểm, chặng nối & dự toán gộp
 │   ├── transportModes.js      # Dữ liệu đa phương tiện & công thức chia chi phí nhóm
 │   ├── outfitStylist.js       # Bộ gợi ý phối đồ & bảng màu chụp ảnh theo điểm đến
+│   ├── liveData.js            # Dữ liệu thời gian thực (Open-Meteo Weather, AQI/UV, ExchangeRate Forex)
+│   ├── livePrices.js          # Client gọi /api/live-prices & đồng bộ giá vé/phòng thật vào dự toán
+│   ├── interactiveMap.js      # Bản đồ tương tác Leaflet + Esri ArcGIS Light/Dark + tính km tuyến
+│   ├── smartPrompt.js         # Bộ phân tích câu lệnh tiếng Việt tự nhiên thành hành trình
+│   ├── posterGenerator.js     # Xuất ảnh Boarding Pass / Travel Poster PNG (HTML5 Canvas)
 │   └── bookingLinks.js        # Tạo deep-link đặt phòng, vé xe/tàu/bay, Klook & Maps
 └── assets/
     └── images/                # 32 ảnh địa danh chất lượng cao đã kiểm duyệt
@@ -79,11 +87,15 @@ Sau đó mở trình duyệt tại địa chỉ: `http://localhost:8080`
   - **Open-Meteo Air Quality API:** Chỉ số chất lượng không khí (AQI, PM2.5) & chỉ số tia cực tím (UV) trực tiếp tại từng địa danh.
   - **ExchangeRate Open API (`open.er-api.com`):** Tỷ giá ngoại tệ hôm nay (JPY, KRW, THB, SGD, EUR, CHF, AUD, TWD, CNY, IDR) kèm máy tính đổi tiền VNĐ trực tiếp.
   - **Đồng hồ giờ địa phương thực tế** theo múi giờ chuẩn IANA (`Intl.DateTimeFormat`).
+- **Backend Serverless Tra Giá Vé Máy Bay & Khách Sạn Thật (`/api/live-prices`):**
+  - Triển khai bằng **Netlify Functions (`netlify/functions/live-prices.mts`)** kết nối **SerpApi (Google Flights & Google Hotels)**, quy đổi trực tiếp sang VNĐ, có bộ nhớ đệm 30 phút và ánh xạ sân bay IATA đầy đủ cho 32 điểm đến × 3 điểm xuất phát (`SGN`, `HAN`, `DAD`).
+  - Cho phép bấm **"✓ Áp giá vào Dự toán"** 1 chạm để đẩy giá vé máy bay khứ hồi hoặc giá phòng/đêm thật thẳng vào Studio Chi Phí & biểu đồ Donut.
+  - **Kích hoạt dữ liệu sống:** Tạo khóa miễn phí (250 lượt/tháng, không cần thẻ tín dụng) tại `https://serpapi.com`, sau đó thêm biến môi trường `SERPAPI_KEY` (scope: `Functions`) trong **Netlify Dashboard → Project configuration → Environment variables** rồi bấm **Redeploy**.
 - **Trực quan hóa & Tính năng nổi bật (WOW Suite):**
-  - **Bản đồ tương tác trực tiếp (Leaflet + OpenStreetMap):** 32 ghim ảnh thật, tự vẽ đường nối cong phát sáng kèm tính tổng quãng đường (km) và đồng bộ Sáng/Tối.
+  - **Bản đồ tương tác trực tiếp (Leaflet + Esri ArcGIS Light/Dark):** 32 ghim ảnh thật, tự vẽ đường nối cong phát sáng kèm tính tổng quãng đường (km) và đồng bộ Sáng/Tối.
   - **Trợ lý AI Prompt 1 câu nói:** Phân tích câu tiếng Việt tự nhiên (số người, nơi xuất phát, số ngày, ngân sách, phương tiện, vùng miền) và dựng trọn hành trình tức thì.
   - **Xuất ảnh Vé Hành Trình / Travel Poster PNG (HTML5 Canvas):** 2 khổ Story (9:16) & Boarding Pass / Slide (3:2) tải về chất lượng cao.
   - **Studio Phối Đồ Flatlay SVG tương tác & Tủ đồ Capsule:** Tự mix màu áo/quần/khoác trên nền địa danh thật kèm chấm điểm độ ăn ảnh, Lookbook từng ngày & lưu ý nên tránh.
   - **Chế độ Dark / Light Liquid Glass & hiệu ứng nghiêng thẻ 3D mượt.**
 - **Lưu trữ phía client:** `localStorage` (Wishlist, tùy chỉnh ngân sách, hành trình đa điểm, checklist hành lý, chế độ Sáng/Tối) + chia sẻ hành trình qua URL Hash (`#trip=...`).
-- **Triển khai (Deployment):** Netlify Static Hosting.
+- **Triển khai (Deployment):** Netlify Static Hosting + Netlify Serverless Functions.

@@ -49,6 +49,12 @@ import {
   fetchDestinationLiveTelemetry,
   fetchLiveExchangeRates
 } from './utils/liveData.js';
+import {
+  getRouteAirportInfo,
+  fetchLivePrices,
+  formatDurationVi,
+  formatClockShort
+} from './utils/livePrices.js';
 
 const MAX_SLIDER_BUDGET = 70000000;
 
@@ -843,6 +849,25 @@ function openDetailModal(destId, jumpSection = null) {
             </div>
             <div class="booking-sync-pills" id="bookingSyncPills"></div>
           </div>
+
+          <!-- Real-Time Flight & Hotel Price Scanner (Netlify Serverless Function -> SerpApi Google Flights & Hotels) -->
+          <div class="live-prices-panel" id="livePricesPanel">
+            <div class="live-prices-top">
+              <div class="live-prices-title-group">
+                <span class="live-badge-pill"><span class="live-pulse-dot"></span> SERVERLESS API • Google Flights &amp; Hotels</span>
+                <div class="live-prices-route-meta" id="livePricesRouteMeta"></div>
+              </div>
+              <button type="button" class="btn btn-accent btn-sm" id="fetchLivePricesBtn">
+                📡 Tra giá vé máy bay &amp; khách sạn THẬT
+              </button>
+            </div>
+            <div class="live-prices-body" id="livePricesResult">
+              <p class="muted" style="font-size:0.82rem;margin:0;">
+                Nhấn nút trên để gọi <strong>Netlify Function (<code>/api/live-prices</code>)</strong> quét giá vé máy bay khứ hồi &amp; phòng khách sạn thật theo ngày bạn chọn, sau đó bấm <strong>"Áp giá vào Dự toán"</strong> để đồng bộ thẳng vào biểu đồ chi phí!
+              </p>
+            </div>
+          </div>
+
           <div class="partners-grid" id="bookingPartnersGrid"></div>
         </div>
       </div>
@@ -1689,6 +1714,14 @@ function openDetailModal(destId, jumpSection = null) {
       `;
     }
 
+    const routeMetaEl = document.getElementById('livePricesRouteMeta');
+    if (routeMetaEl) {
+      const airInfo = getRouteAirportInfo(dest.id, state.originCity);
+      routeMetaEl.innerHTML = airInfo.sameAirport
+        ? `<strong>🏨 ${dest.name}</strong> • <span>${checkIn} → ${checkOut}</span> • <span>${calc.people} khách</span>`
+        : `<strong>✈️ ${airInfo.originIata} → ${airInfo.destIata}</strong> <span>(${airInfo.airportName})</span> • <span>${checkIn} → ${checkOut}</span>`;
+    }
+
     const partners = buildBookingPartners(dest, {
       checkIn,
       nights: calc.nights,
@@ -1727,6 +1760,241 @@ function openDetailModal(destId, jumpSection = null) {
     state.checkInDate = e.target.value;
     saveStorage('vivu_checkin_date_v1', state.checkInDate);
     renderBookingHub();
+  });
+
+  // Live Flight & Hotel Prices Lookup via Netlify Function (/api/live-prices)
+  async function runLivePricesLookup(force = false) {
+    const resultEl = document.getElementById('livePricesResult');
+    const triggerBtn = document.getElementById('fetchLivePricesBtn');
+    if (!resultEl || !triggerBtn) return;
+
+    const calc = computePlanBreakdown(dest, plan);
+    const checkIn = state.checkInDate || getDefaultCheckInDate(14);
+    const checkOut = addDaysToISO(checkIn, calc.nights);
+    const partners = buildBookingPartners(dest, {
+      checkIn,
+      nights: calc.nights,
+      people: calc.people,
+      rooms: calc.rooms,
+      transportMode: 'flight',
+      originId: state.originCity
+    });
+    const gFlightsLink = partners.find((p) => p.id === 'flights')?.url || 'https://www.google.com/travel/flights';
+    const bookingLink = partners.find((p) => p.id === 'booking')?.url || 'https://www.booking.com';
+
+    triggerBtn.disabled = true;
+    const prevLabel = triggerBtn.textContent;
+    triggerBtn.textContent = '⏳ Đang quét giá thật...';
+    resultEl.innerHTML = `
+      <div class="live-prices-loading">
+        <div class="live-prices-skeleton"></div>
+        <div class="live-prices-skeleton"></div>
+      </div>
+    `;
+
+    const res = await fetchLivePrices({
+      destId: dest.id,
+      originId: state.originCity,
+      checkIn,
+      checkOut,
+      adults: calc.people,
+      force
+    });
+
+    if (state.activeDetailId !== dest.id || !document.getElementById('livePricesResult')) return;
+    triggerBtn.disabled = false;
+    triggerBtn.textContent = '🔄 Quét lại giá thật';
+
+    if (res.mode === 'error') {
+      resultEl.innerHTML = `
+        <div class="live-prices-ready-card">
+          <div class="lp-ready-head">
+            <span class="lp-status-pill warn">⚠️ Không kết nối được API tra giá</span>
+          </div>
+          <p class="muted" style="font-size:0.82rem;margin:6px 0 10px;">${res.error || 'Vui lòng thử lại sau hoặc tra trực tiếp trên đối tác.'}</p>
+          <div class="lp-quick-links">
+            <a class="btn btn-outline btn-xs" href="${gFlightsLink}" target="_blank" rel="noopener noreferrer">✈️ Tra trên Google Flights ↗</a>
+            <a class="btn btn-outline btn-xs" href="${bookingLink}" target="_blank" rel="noopener noreferrer">🏨 Tra trên Booking.com ↗</a>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (res.mode === 'needs-key' || res.mode === 'static-preview') {
+      const d = res.data;
+      const isStatic = res.mode === 'static-preview';
+      const routeText = d.sameAirport
+        ? `Khách sạn tại ${dest.name} (${d.dates.checkIn} → ${d.dates.checkOut})`
+        : `${d.origin.iata} ✈️ ${d.destination.iata} (${d.destination.airportName}) • ${d.dates.checkIn} → ${d.dates.checkOut}`;
+      resultEl.innerHTML = `
+        <div class="live-prices-ready-card">
+          <div class="lp-ready-head">
+            <span class="lp-status-pill ok">
+              ${isStatic ? '🧪 Chế độ xem Local tĩnh • Backend chạy trên Netlify' : '🟢 Backend /api/live-prices đã sẵn sàng nhận khóa SerpApi'}
+            </span>
+            <span class="lp-route-chip">${routeText}</span>
+          </div>
+          <p class="lp-ready-desc">
+            Kiến trúc Serverless Function (<code>netlify/functions/live-prices.mts</code>) đã được triển khai hoàn chỉnh với chuẩn <strong>Google Flights &amp; Google Hotels API (VND)</strong>. Chỉ cần thêm 1 khóa miễn phí là giá vé &amp; phòng sống sẽ đổ trực tiếp về bảng này:
+          </p>
+          <ol class="lp-setup-steps">
+            <li>Lấy API Key miễn phí (<strong>250 lượt/tháng, không cần thẻ tín dụng</strong>) tại <a href="https://serpapi.com/" target="_blank" rel="noopener noreferrer">serpapi.com ↗</a>.</li>
+            <li>Vào <strong>Netlify Dashboard → Project configuration → Environment variables</strong>, thêm biến <code>SERPAPI_KEY</code> (scope: <code>Functions</code>) rồi bấm <strong>Redeploy</strong>.</li>
+          </ol>
+          <div class="lp-quick-links">
+            <a class="btn btn-primary btn-xs" href="${gFlightsLink}" target="_blank" rel="noopener noreferrer">✈️ Xem giá vé thật trên Google Flights ↗</a>
+            <a class="btn btn-soft btn-xs" href="${bookingLink}" target="_blank" rel="noopener noreferrer">🏨 Xem giá phòng thật trên Booking.com ↗</a>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // LIVE MODE: Real SerpApi Google Flights & Google Hotels results!
+    const d = res.data;
+    const flights = d.flights || [];
+    const hotels = d.hotels || [];
+    const lowestFlight = d.flightPriceInsights?.lowestPriceVND;
+
+    const flightsHtml = d.sameAirport
+      ? `<div class="lp-empty-col">🚗 Bạn đang xuất phát cùng khu vực sân bay (<strong>${d.origin.iata}</strong>) — không cần bay chặng này, ưu tiên xe khách / ô tô / xe máy ở mục Phương tiện.</div>`
+      : flights.length > 0
+        ? flights
+            .map(
+              (f) => `
+            <div class="lp-item-card">
+              <div class="lp-item-main">
+                <div class="lp-item-head">
+                  ${f.airlineLogo ? `<img src="${f.airlineLogo}" alt="${f.airline}" class="lp-airline-logo" loading="lazy" />` : '<span class="lp-icon-fallback">✈️</span>'}
+                  <div>
+                    <strong>${f.airline}</strong>
+                    <div class="lp-item-sub">${formatClockShort(f.departTime)} → ${formatClockShort(f.arriveTime)} • ${formatDurationVi(f.durationMin)} • <span class="lp-stop-tag">${f.stopLabel}</span></div>
+                  </div>
+                </div>
+                <div class="lp-item-price-box">
+                  <strong class="lp-price-num">${formatFullVND(f.priceVND)}</strong>
+                  <small>khứ hồi / người</small>
+                </div>
+              </div>
+              <div class="lp-item-actions">
+                <span class="muted" style="font-size:0.74rem;">${f.departAirport || d.origin.iata} → ${f.arriveAirport || d.destination.iata}${f.flightNumbers ? ` • ${f.flightNumbers}` : ''}</span>
+                <button type="button" class="btn btn-soft btn-xs" data-apply-live-flight="${f.priceVND}">✓ Áp giá vé vào Dự toán</button>
+              </div>
+            </div>
+          `
+            )
+            .join('')
+        : `<div class="lp-empty-col">Chưa tìm thấy chuyến bay khớp ngày ${d.dates.checkIn} → ${d.dates.checkOut}. <a href="${gFlightsLink}" target="_blank" rel="noopener noreferrer">Kiểm tra trên Google Flights ↗</a></div>`;
+
+    const hotelsHtml =
+      hotels.length > 0
+        ? hotels
+            .map(
+              (h) => `
+            <div class="lp-item-card">
+              <div class="lp-item-main">
+                <div class="lp-item-head">
+                  ${h.thumbnail ? `<img src="${h.thumbnail}" alt="${h.name}" class="lp-hotel-thumb" loading="lazy" />` : '<span class="lp-icon-fallback">🏨</span>'}
+                  <div>
+                    <strong>${h.name}</strong>
+                    <div class="lp-item-sub">
+                      ${h.hotelClass ? `<span>${h.hotelClass}</span> • ` : ''}
+                      ${h.rating ? `<span class="lp-rating-tag">★ ${h.rating}</span>` : ''}
+                      ${h.reviews ? `<span>(${h.reviews.toLocaleString('vi-VN')} đánh giá)</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div class="lp-item-price-box">
+                  <strong class="lp-price-num">${formatFullVND(h.pricePerNightVND)}</strong>
+                  <small>/ phòng / đêm</small>
+                </div>
+              </div>
+              <div class="lp-item-actions">
+                ${h.link ? `<a href="${h.link}" target="_blank" rel="noopener noreferrer" class="lp-ext-link">Xem phòng ↗</a>` : '<span class="muted" style="font-size:0.74rem;">Google Hotels Live</span>'}
+                <button type="button" class="btn btn-soft btn-xs" data-apply-live-hotel="${h.pricePerNightVND}">✓ Áp giá phòng vào Dự toán</button>
+              </div>
+            </div>
+          `
+            )
+            .join('')
+        : `<div class="lp-empty-col">Chưa tìm thấy khách sạn còn phòng ngày này. <a href="${bookingLink}" target="_blank" rel="noopener noreferrer">Kiểm tra trên Booking.com ↗</a></div>`;
+
+    resultEl.innerHTML = `
+      <div class="lp-live-meta-bar">
+        <span class="lp-status-pill ok">✅ Đã lấy dữ liệu THẬT từ Google Flights &amp; Hotels${d.cached ? ' (Cache 30p)' : ''}</span>
+        ${lowestFlight ? `<span class="lp-route-chip">Giá bay thấp nhất: <strong>${formatFullVND(lowestFlight)}</strong></span>` : ''}
+        ${d.dates.adjusted ? `<span class="muted" style="font-size:0.75rem;">* Tự động dời ngày về ${d.dates.checkIn} → ${d.dates.checkOut}</span>` : ''}
+      </div>
+      <div class="live-prices-columns">
+        <div class="lp-col">
+          <h4>✈️ Vé máy bay khứ hồi (${d.origin.iata} → ${d.destination.iata})</h4>
+          <div class="lp-list">${flightsHtml}</div>
+        </div>
+        <div class="lp-col">
+          <h4>🏨 Khách sạn &amp; Resort thật tại ${dest.name}</h4>
+          <div class="lp-list">${hotelsHtml}</div>
+        </div>
+      </div>
+      ${
+        d.errors && d.errors.length > 0
+          ? `<div class="muted" style="font-size:0.75rem;margin-top:8px;">Lưu ý API: ${d.errors.join(' | ')}</div>`
+          : ''
+      }
+    `;
+  }
+
+  document.getElementById('fetchLivePricesBtn')?.addEventListener('click', () => {
+    runLivePricesLookup(false);
+  });
+
+  document.getElementById('livePricesResult')?.addEventListener('click', (e) => {
+    const flightBtn = e.target.closest('[data-apply-live-flight]');
+    if (flightBtn) {
+      const rawPrice = Number(flightBtn.dataset.applyLiveFlight);
+      if (rawPrice > 0) {
+        const rounded = Math.round(rawPrice / 10000) * 10000;
+        const flightOpt = transportOptions.find((o) => o.mode === 'flight') || transportOptions.find((o) => o.mode === 'flight-saver');
+        if (flightOpt) {
+          plan.transportMode = flightOpt.mode;
+        }
+        plan.enabled.flight = true;
+        plan.units.flightPerPerson = rounded;
+        const flightToggle = body.querySelector('[data-cat-toggle="flight"]');
+        if (flightToggle) flightToggle.checked = true;
+        const flightInput = body.querySelector('[data-cat-input="flightPerPerson"]');
+        const flightRange = body.querySelector('[data-cat-range="flightPerPerson"]');
+        if (flightInput) flightInput.value = formatNumberInput(rounded);
+        if (flightRange) {
+          if (rounded > Number(flightRange.max)) flightRange.max = String(rounded);
+          flightRange.value = String(rounded);
+        }
+        syncStudioUI(true);
+        showToast(`✈️ Đã áp giá vé máy bay THẬT (${formatFullVND(rounded)}/người) vào Dự toán chi phí!`);
+      }
+      return;
+    }
+
+    const hotelBtn = e.target.closest('[data-apply-live-hotel]');
+    if (hotelBtn) {
+      const rawPrice = Number(hotelBtn.dataset.applyLiveHotel);
+      if (rawPrice > 0) {
+        const rounded = Math.round(rawPrice / 10000) * 10000;
+        plan.enabled.stay = true;
+        plan.units.stayPerRoomNight = rounded;
+        const stayToggle = body.querySelector('[data-cat-toggle="stay"]');
+        if (stayToggle) stayToggle.checked = true;
+        const stayInput = body.querySelector('[data-cat-input="stayPerRoomNight"]');
+        const stayRange = body.querySelector('[data-cat-range="stayPerRoomNight"]');
+        if (stayInput) stayInput.value = formatNumberInput(rounded);
+        if (stayRange) {
+          if (rounded > Number(stayRange.max)) stayRange.max = String(rounded);
+          stayRange.value = String(rounded);
+        }
+        syncStudioUI(true);
+        showToast(`🏨 Đã áp giá phòng THẬT (${formatFullVND(rounded)}/phòng/đêm) vào Dự toán chi phí!`);
+      }
+    }
   });
 
   function renderExtraItems() {
@@ -2408,9 +2676,14 @@ function openDetailModal(destId, jumpSection = null) {
           <span class="live-badge-pill"><span class="live-pulse-dot"></span> LIVE THỜI GIAN THỰC • Open-Meteo</span>
           <span class="muted" style="font-size:0.76rem;">Cập nhật ${tel.fetchedAt} • 🕐 Giờ tại ${dest.name}: <strong>${formatLocalTimeAtDest(dest.id)}</strong></span>
         </div>
-        <button type="button" class="btn btn-outline btn-xs" id="syncOutfitLiveTempBtn">
-          👗 Phối đồ theo nhiệt độ thật (${tel.current.temp}°C) →
-        </button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-accent btn-xs" id="jumpLivePricesBtn">
+            📡 Tra giá vé &amp; phòng THẬT →
+          </button>
+          <button type="button" class="btn btn-outline btn-xs" id="syncOutfitLiveTempBtn">
+            👗 Phối đồ theo nhiệt độ thật (${tel.current.temp}°C) →
+          </button>
+        </div>
       </div>
 
       <div class="live-tel-grid">
@@ -2469,6 +2742,11 @@ function openDetailModal(destId, jumpSection = null) {
           : ''
       }
     `;
+
+    root.querySelector('#jumpLivePricesBtn')?.addEventListener('click', () => {
+      document.getElementById('sec-booking')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => runLivePricesLookup(false), 260);
+    });
 
     root.querySelector('#syncOutfitLiveTempBtn')?.addEventListener('click', () => {
       currentWeatherMode = mapTempToOutfitWeatherMode(tel.current.temp);
