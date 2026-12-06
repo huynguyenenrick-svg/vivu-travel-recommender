@@ -23,7 +23,7 @@
       <nav class="nav-links" aria-label="Điều hướng chính">
         <a href="#multi-trip-section" class="nav-link">Ghép đa điểm</a>
         <a href="#quiz-section" class="nav-link">Bộ lọc</a>
-        <a href="#explore-section" class="nav-link">25 Điểm đến</a>
+        <a href="#explore-section" class="nav-link">32 Điểm đến</a>
       </nav>
 
       <div class="nav-actions">
@@ -56,7 +56,7 @@
       <div class="hero-left">
         <div class="hero-glass-pill">
           <span class="live-pulse-dot"></span>
-          25 điểm đến Việt Nam & Quốc tế • Ảnh thật • Lịch trình từng giờ • Phối đồ theo gu
+          32 điểm đến khắp Việt Nam & Quốc tế • 14 cung đa điểm • Lịch trình theo phương tiện
         </div>
         <h1 class="hero-cinema-title">
           Mở khóa <span class="serif-accent">chuyến đi trong mơ</span>,<br />
@@ -68,18 +68,18 @@
 
         <div class="hero-cta-row">
           <button class="btn btn-accent btn-lg hero-glow-btn" id="heroMultiTripBtn" type="button">🗺️ Ghép hành trình đa điểm</button>
-          <a href="#explore-section" class="btn btn-glass btn-lg">✨ Khám phá 25 điểm đến</a>
+          <a href="#explore-section" class="btn btn-glass btn-lg">✨ Khám phá 32 điểm đến</a>
           <button class="btn btn-glass btn-lg" id="heroRouletteBtn" type="button">🎲 Đi đại đi!</button>
         </div>
 
         <div class="hero-trust-metrics">
           <div>
-            <strong>25</strong>
-            <span>Điểm đến tuyển chọn</span>
+            <strong>32</strong>
+            <span>Điểm đến Bắc–Trung–Nam & QT</span>
           </div>
           <div>
-            <strong>100+</strong>
-            <span>Quán ngon & vé thật</span>
+            <strong>14 Cung</strong>
+            <span>Liên tuyến đa điểm</span>
           </div>
           <div>
             <strong>6 Gu</strong>
@@ -146,7 +146,7 @@
       <div class="mood-strip" id="quickMoodStrip">
         <button type="button" class="mood-pill active" data-mood="all">
           <span class="mood-emoji">✨</span>
-          <span>Tất cả (25)</span>
+          <span>Tất cả (32)</span>
         </button>
         <button type="button" class="mood-pill" data-mood="beach">
           <span class="mood-emoji">🏖️</span>
@@ -182,11 +182,19 @@
       <div class="multi-trip-shell liquid-glass glare-target">
         <div class="multi-trip-header">
           <div>
-            <span class="section-eyebrow">🗺️ DU LỊCH LIÊN TUYẾN ĐA ĐIỂM</span>
+            <span class="section-eyebrow">🗺️ DU LỊCH LIÊN TUYẾN ĐA ĐIỂM KHẮP VIỆT NAM & QUỐC TẾ</span>
             <h2>Đi một chuyến, <span class="serif-inline">trọn nhiều điểm đến</span></h2>
-            <p>Chọn nhanh 1 trong 8 cung đường kinh điển hoặc bấm biểu tượng <strong>🗺️</strong> trên bất kỳ thẻ nào để tự ghép hành trình liên tuyến của riêng bạn.</p>
+            <p>Chọn nhanh 1 trong <strong>14 cung đường kinh điển</strong> (Đông Bắc, Tây Bắc, Tây Nguyên, Miền Trung, Miền Tây & Quốc tế) hoặc bấm <strong>🗺️</strong> trên bất kỳ thẻ nào để tự ghép tuyến riêng.</p>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="openCustomBuilderBtn">✨ Tự ghép cung đường riêng</button>
+        </div>
+        <div class="day-filter-pills" id="presetZonePills" style="margin-bottom:16px;">
+          <button type="button" class="day-pill-btn active" data-preset-zone="all">✨ Tất cả (14 cung)</button>
+          <button type="button" class="day-pill-btn" data-preset-zone="north">🏔️ Đông – Tây Bắc (4)</button>
+          <button type="button" class="day-pill-btn" data-preset-zone="highlands">🌲 Tây Nguyên (2)</button>
+          <button type="button" class="day-pill-btn" data-preset-zone="central">🏖️ Miền Trung & Biển (4)</button>
+          <button type="button" class="day-pill-btn" data-preset-zone="south">🚤 Miền Tây – Đảo Ngọc (1)</button>
+          <button type="button" class="day-pill-btn" data-preset-zone="intl">✈️ Quốc tế (3)</button>
         </div>
         <div class="preset-routes-grid" id="presetRoutesGrid">
           <!-- Rendered by JS -->
@@ -220,8 +228,8 @@
           <div class="filter-group">
             <label class="filter-label">1. Phạm vi</label>
             <div class="chip-group" data-filter="region" data-mode="single">
-              <button type="button" class="chip active" data-value="all">🌍 Tất cả (25)</button>
-              <button type="button" class="chip" data-value="vietnam">🇻🇳 Việt Nam (14)</button>
+              <button type="button" class="chip active" data-value="all">🌍 Tất cả (32)</button>
+              <button type="button" class="chip" data-value="vietnam">🇻🇳 Việt Nam (21)</button>
               <button type="button" class="chip" data-value="international">✈️ Quốc tế (11)</button>
             </div>
           </div>

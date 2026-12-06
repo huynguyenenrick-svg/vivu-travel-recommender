@@ -102,6 +102,50 @@ const DEST_TRANSPORT_MAP = {
     { mode: 'flight', costVND: 3600000, duration: '50 phút từ TP.HCM / Cần Thơ', note: 'Bay thẳng tới sân bay Cỏ Ống (VCS) — nhanh và khỏe nhất' },
     { mode: 'ferry', costVND: 1450000, duration: '2,5h từ Sóc Trăng / 4h từ Vũng Tàu', note: 'Tàu cao tốc Superdong / Phú Quốc Express từ cảng Trần Đề (Sóc Trăng) hoặc Vũng Tàu (~650k–800k/chiều)' }
   ],
+  'cao-bang': [
+    { mode: 'bus', costVND: 650000, duration: '6 tiếng từ Hà Nội', note: 'Xe giường nằm cabin đôi (Thanh Ly, Vĩnh Dung) chạy cao tốc Lạng Sơn – Cao Bằng' },
+    { mode: 'car', costVND: 1350000, duration: '5,5 tiếng từ Hà Nội', note: 'Chạy cao tốc HN – Lạng Sơn – QL4A hoặc QL3 qua Bắc Kạn (chia đều 4–5 người/xe)' },
+    { mode: 'motorbike', costVND: 420000, duration: '7 tiếng từ Hà Nội', note: 'Phượt cung Đông Bắc qua Đèo Mã Phục – Bản Giốc – Đèo Mẻ Pia siêu hùng vĩ!' },
+    { mode: 'flight', costVND: 2600000, duration: 'Bay Nội Bài + 6h xe', note: 'Khách miền Trung/Nam bay tới Nội Bài rồi lên xe cabin đi thẳng TP. Cao Bằng' }
+  ],
+  'ta-xua-mu-cang-chai': [
+    { mode: 'bus', costVND: 650000, duration: '5,5–6 tiếng từ Hà Nội', note: 'Xe limousine / giường nằm thẳng Bắc Yên – Tà Xùa hoặc Mù Cang Chải' },
+    { mode: 'motorbike', costVND: 380000, duration: '6–7 tiếng từ Hà Nội', note: 'Cung phượt Tây Bắc kinh điển chạy QL32 qua Thanh Sơn – Bắc Yên – Đèo Khau Phạ!' },
+    { mode: 'car', costVND: 1300000, duration: '5,5 tiếng từ Hà Nội', note: 'Ô tô tự lái (ưu tiên gầm cao) qua Tú Lệ – Đèo Khau Phạ chia 4 người cực tiết kiệm' },
+    { mode: 'flight', costVND: 2650000, duration: 'Bay Nội Bài + 5,5h xe', note: 'Bay ra Nội Bài rồi ghép xe limousine thẳng lên Tây Bắc' }
+  ],
+  'phong-nha': [
+    { mode: 'train', costVND: 950000, duration: '9,5h tàu đêm từ Hà Nội', note: 'Tàu Thống Nhất SE giường nằm tới thẳng Ga Đồng Hới (ngủ 1 giấc sáng tới nơi!)' },
+    { mode: 'bus', costVND: 650000, duration: '8–9 tiếng cao tốc từ Hà Nội', note: 'Xe giường nằm cabin (Hưng Long, Quang Tửu) chạy cao tốc Bắc – Nam trả tận Phong Nha' },
+    { mode: 'flight', costVND: 1650000, duration: '1h bay từ HN / 1h35p từ TP.HCM', note: 'Bay thẳng sân bay Đồng Hới (VDH), cách Phong Nha 45 phút' },
+    { mode: 'car', costVND: 1900000, duration: '7–8 tiếng cao tốc', note: 'Cao tốc Bắc – Nam thông suốt Hà Nội – Quảng Bình tự lái siêu êm' },
+    { mode: 'motorbike', costVND: 420000, duration: 'Phượt đường HCM nhánh Tây', note: 'Chạy cung đường Hồ Chí Minh nhánh Tây rợp bóng rừng nguyên sinh Phong Nha!' }
+  ],
+  'mang-den': [
+    { mode: 'bus', costVND: 700000, duration: '6h từ Đà Nẵng / 11h từ TP.HCM', note: 'Xe giường nằm chạy thẳng lên trung tâm Măng Đen (Phượng Thu, Minh Quốc, Tân Anh)' },
+    { mode: 'flight', costVND: 1750000, duration: 'Bay Pleiku + 2h xe ghép', note: 'Bay thẳng sân bay Pleiku (PXU) rồi đi xe ghép 105km lên Măng Đen' },
+    { mode: 'car', costVND: 1600000, duration: 'Linh hoạt tự lái Tây Nguyên', note: 'Tự lái xuyên QL14 – QL24 qua rừng thông Măng Đen cực êm (chia cả xe)' },
+    { mode: 'motorbike', costVND: 400000, duration: 'Phượt đèo Vi Ô Lắk / QL14', note: 'Chạy xe máy dọc đường Hồ Chí Minh hoặc đổ đèo Vi Ô Lắk nối biển Quy Nhơn siêu đẹp!' }
+  ],
+  'buon-ma-thuot': [
+    { mode: 'bus', costVND: 620000, duration: '7 tiếng đêm từ TP.HCM', note: 'Xe giường nằm cabin đôi (Tiến Oanh, Kumho, Loan Sáng) ngủ 1 giấc sáng tới phố núi!' },
+    { mode: 'flight', costVND: 1600000, duration: '55p từ TP.HCM / 1h45p từ HN', note: 'Bay thẳng sân bay Buôn Ma Thuột (BMV), chỉ cách trung tâm 10 phút' },
+    { mode: 'car', costVND: 1450000, duration: '6,5 tiếng từ TP.HCM', note: 'Tự lái QL14 rộng đẹp qua Bình Phước – Đắk Nông – Đắk Lắk (chia 4 người siêu rẻ)' },
+    { mode: 'motorbike', costVND: 380000, duration: '7,5–8 tiếng từ TP.HCM', note: 'Cung phượt Tây Nguyên QL14 / QL27 nối thẳng Đà Lạt – Buôn Ma Thuột – Măng Đen!' }
+  ],
+  'vinh-hy-ninh-thuan': [
+    { mode: 'bus', costVND: 520000, duration: '4–4,5 tiếng cao tốc từ TP.HCM', note: 'Cao tốc TP.HCM – Vĩnh Hảo thông suốt! Xe cabin Thiện Trí, An Anh, Tân Hoàng Anh cực nhanh' },
+    { mode: 'car', costVND: 1150000, duration: '4 tiếng từ TP.HCM', note: 'Lái xe thẳng tắp cao tốc rồi vi vu cung đường biển DT702 đẹp nhất Việt Nam!' },
+    { mode: 'train', costVND: 680000, duration: '5,5 tiếng từ Ga Sài Gòn', note: 'Tàu Thống Nhất SE tới thẳng Ga Tháp Chàm (Phan Rang), rất êm cho gia đình' },
+    { mode: 'motorbike', costVND: 320000, duration: '6,5–7 tiếng cung ven biển', note: 'Phượt cung ven biển đẹp nhất VN: Phan Thiết – Bàu Trắng – Cà Ná – Mũi Dinh – Vĩnh Hy!' },
+    { mode: 'flight', costVND: 1700000, duration: 'Bay Cam Ranh + 1h xe DT702', note: 'Bay tới sân bay Cam Ranh (CXR) rồi chạy thẳng đường biển Bình Tiên – Vĩnh Hy chỉ 60km' }
+  ],
+  'can-tho-mien-tay': [
+    { mode: 'bus', costVND: 350000, duration: '2,5–3 tiếng cao tốc từ TP.HCM', note: 'Xe Phương Trang / Thành Bưởi chạy cao tốc Trung Lương – Mỹ Thuận – Cần Thơ 15 phút/chuyến!' },
+    { mode: 'car', costVND: 650000, duration: '2,5 tiếng từ TP.HCM', note: 'Cao tốc thẳng tắp từ TP.HCM tới cầu Cần Thơ — nhóm 4 người chia xăng cực rẻ!' },
+    { mode: 'motorbike', costVND: 220000, duration: '3,5–4 tiếng từ TP.HCM', note: 'Chạy QL1A qua Tiền Giang – Vĩnh Long – Cầu Mỹ Thuận ngắm miệt vườn sông nước' },
+    { mode: 'flight', costVND: 1650000, duration: '2h từ HN / 1h25p từ Đà Nẵng', note: 'Khách miền Bắc/Trung bay thẳng tới Sân bay Quốc tế Cần Thơ (VCA)' }
+  ],
 
   // QUỐC TẾ
   'bangkok-chiang-mai': [

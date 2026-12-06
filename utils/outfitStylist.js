@@ -22,6 +22,13 @@ const CLIMATE_DEST_MAP = {
   'sa-pa': { climate: 'cool', recommendedVibes: ['outdoor', 'vintage'], paletteKey: 'mountainCloud' },
   'ha-giang': { climate: 'cool', recommendedVibes: ['outdoor', 'streetwear'], paletteKey: 'mountainCloud' },
   'moc-chau': { climate: 'cool', recommendedVibes: ['vintage', 'minimalist'], paletteKey: 'pineMist' },
+  'cao-bang': { climate: 'cool', recommendedVibes: ['outdoor', 'vintage'], paletteKey: 'emeraldBay' },
+  'ta-xua-mu-cang-chai': { climate: 'cool', recommendedVibes: ['outdoor', 'vintage'], paletteKey: 'mountainCloud' },
+  'mang-den': { climate: 'cool', recommendedVibes: ['vintage', 'minimalist'], paletteKey: 'pineMist' },
+  'buon-ma-thuot': { climate: 'warm', recommendedVibes: ['outdoor', 'streetwear'], paletteKey: 'baliEarth' },
+  'phong-nha': { climate: 'warm', recommendedVibes: ['outdoor', 'resort'], paletteKey: 'emeraldBay' },
+  'vinh-hy-ninh-thuan': { climate: 'beach', recommendedVibes: ['resort', 'streetwear'], paletteKey: 'tropicalOcean' },
+  'can-tho-mien-tay': { climate: 'warm', recommendedVibes: ['vintage', 'minimalist'], paletteKey: 'heritageGold' },
   'truong-gia-gioi-phuong-hoang': { climate: 'cool', recommendedVibes: ['vintage', 'outdoor'], paletteKey: 'ancientRed' },
   'switzerland': { climate: 'cold', recommendedVibes: ['oldmoney', 'outdoor'], paletteKey: 'alpineSnow' },
 

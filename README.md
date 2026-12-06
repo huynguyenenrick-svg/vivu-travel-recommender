@@ -9,12 +9,13 @@
 ## ✨ Tính Năng Nổi Bật
 
 ### 1. Hệ thống Gợi ý Thông minh (`% Hợp Gu`)
-- **25 điểm đến chọn lọc** (14 điểm Việt Nam từ Bắc chí Nam + 11 điểm Quốc tế châu Á, châu Âu, Úc) với ảnh địa danh thật đã kiểm duyệt.
+- **32 điểm đến chọn lọc** (21 điểm trải dài khắp Việt Nam từ Đông Bắc, Tây Bắc, Bắc Trung Bộ, Tây Nguyên, Nam Trung Bộ đến Miền Tây & Hải đảo + 11 điểm Quốc tế châu Á, châu Âu, Úc) với 32 ảnh địa danh thật đã kiểm duyệt.
 - **Bộ lọc 7 tiêu chí kết hợp thanh ngân sách thời gian thực**: Khu vực, ngân sách tối đa/người, thời lượng chuyến đi, mùa du lịch, đi cùng ai, phong cách trải nghiệm và **phương tiện di chuyển mong muốn** (Máy bay, Xe khách/Limousine, Tàu hỏa, Ô tô cá nhân, Xe máy phượt, Tàu cao tốc).
 - **Quick Mood Strip** lọc nhanh 1 chạm theo cảm hứng + **Vòng quay "Đi đại đi!" (Roulette)** kèm hiệu ứng pháo giấy Canvas.
 
 ### 2. Ghép & Tinh Chỉnh Hành Trình Đa Điểm Đến (`Multi-Destination Trip Studio`)
-- **8 cung đường kinh điển dựng sẵn** (*Miền Trung Di Sản*, *Lên Rừng Xuống Biển*, *Kỳ Quan Miền Bắc*, *Duyên Hải Nắng Gió*, *Săn Mây Tây – Đông Bắc*, *Singapore – Bali*, *Nhật Bản – Hàn Quốc*, *Pháp – Thụy Sĩ Alps*) hoặc **tự ghép 2–5 điểm bất kỳ**.
+- **14 cung đường kinh điển dựng sẵn** phủ khắp các vùng miền Việt Nam & Quốc tế (*Đông Bắc Hùng Vĩ*, *Tây Bắc Tứ Đại Đỉnh Đèo*, *Đại Ngàn Tây Nguyên*, *Kỳ Quan Hang Động – Di Sản*, *Miền Trung Di Sản*, *Cung Biển Đẹp Nhất VN DT702*, *Miền Tây Sông Nước – Đảo Ngọc*, *Singapore – Bali*, *Nhật Bản – Hàn Quốc*, *Pháp – Thụy Sĩ Alps*...) hoặc **tự ghép 2–5 điểm bất kỳ**.
+- **Đồng bộ lịch trình động theo phương tiện**: Chọn Xe máy phượt, Ô tô cá nhân, Tàu hỏa, Xe khách/Limousine, Tàu cao tốc hay Máy bay sẽ tự động cập nhật chặng đến, chặng nối liên tỉnh và chặng về trong lịch trình từng giờ.
 - **Tinh chỉnh phương tiện đầu/cuối & từng chặng nối liên tỉnh**: Đổi trực tiếp loại xe/tàu/máy bay và đơn giá cho từng chặng nối; tự động chia chi phí theo đầu người, theo xe ô tô (4 chỗ) hoặc xe máy (2 người/xe).
 - **Tinh chỉnh sâu từng điểm dừng**: Thanh trượt & ô nhập giá phòng/đêm, ăn uống/ngày, đi lại nội đô, **tick chọn vé tham quan thực tế** và ghi chú riêng từng chặng.
 - **Studio Ngân Sách Đa Điểm**: Công tắc bật/tắt 6 hạng mục chi phí, biểu đồ tròn **SVG Donut**, mục tiêu ngân sách kèm nút **Tự tối ưu vừa ví**, quỹ dự phòng (0–30%) và danh sách khoản chi phát sinh riêng.
@@ -40,6 +41,7 @@ vivu-travel-recommender/
 │   ├── constants.js           # Nhãn hiển thị (mùa, phong cách, ngân sách, tháng)
 │   ├── destinations.js        # Tổng hợp 25 điểm đến & ánh xạ ảnh địa danh
 │   ├── vn-north-central.js    # 7 điểm miền Bắc & Bắc Trung Bộ
+│   ├── vn-expansion.js        # 7 điểm mở rộng khắp VN (Cao Bằng, Tà Xùa–MCC, Phong Nha, Măng Đen, BMT, Vĩnh Hy, Cần Thơ)
 │   ├── vn-south-islands.js    # 7 điểm miền Nam, Tây Nguyên & Hải đảo
 │   ├── intl-asia.js           # 7 điểm quốc tế châu Á
 │   └── intl-world.js          # 4 điểm châu Âu, Úc & Trung Quốc
@@ -49,7 +51,7 @@ vivu-travel-recommender/
 │   ├── outfitStylist.js       # Bộ gợi ý phối đồ & bảng màu chụp ảnh theo điểm đến
 │   └── bookingLinks.js        # Tạo deep-link đặt phòng, vé xe/tàu/bay, Klook & Maps
 └── assets/
-    └── images/                # 25 ảnh địa danh chất lượng cao đã kiểm duyệt
+    └── images/                # 32 ảnh địa danh chất lượng cao đã kiểm duyệt
 ```
 
 ---

@@ -2536,11 +2536,17 @@ function loadPresetIntoMultiTrip(preset) {
   saveMultiTrip();
 }
 
+let activePresetZone = 'all';
+
 function renderPresetRoutes() {
   const grid = document.getElementById('presetRoutesGrid');
   if (!grid) return;
 
-  grid.innerHTML = PRESET_MULTI_TRIPS.map((preset) => {
+  const filtered = activePresetZone === 'all'
+    ? PRESET_MULTI_TRIPS
+    : PRESET_MULTI_TRIPS.filter((p) => p.zone === activePresetZone);
+
+  grid.innerHTML = filtered.map((preset) => {
     const calc = computeMultiTripPlan(
       { stops: preset.stops, people: 2, rooms: 1, tier: 'standard' },
       DESTINATIONS,
@@ -3852,7 +3858,16 @@ function initEvents() {
     }
   });
 
-  // Preset Multi-Stop Routes & Trip Builder Triggers
+  // Preset Multi-Stop Routes Zone Filter & Trip Builder Triggers
+  document.getElementById('presetZonePills')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-preset-zone]');
+    if (!btn) return;
+    activePresetZone = btn.dataset.presetZone;
+    document.querySelectorAll('#presetZonePills .day-pill-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderPresetRoutes();
+  });
+
   document.getElementById('presetRoutesGrid')?.addEventListener('click', (e) => {
     const card = e.target.closest('[data-load-preset]');
     if (!card) return;

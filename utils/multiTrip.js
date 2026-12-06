@@ -13,6 +13,7 @@ import {
 export const PRESET_MULTI_TRIPS = [
   {
     id: 'mien-trung-di-san',
+    zone: 'central',
     title: 'Miền Trung Di Sản',
     badge: '🔥 Hot nhất VN',
     tagline: 'Biển Mỹ Khê → Đèn lồng Hội An → Cố đô Huế qua Đèo Hải Vân',
@@ -24,6 +25,7 @@ export const PRESET_MULTI_TRIPS = [
   },
   {
     id: 'len-rung-xuong-bien',
+    zone: 'highlands',
     title: 'Lên Rừng Xuống Biển',
     badge: '🌲🌊 Cực phẩm Nam Bộ',
     tagline: 'Săn mây phố núi Đà Lạt → Đổ đèo Khánh Lê tắm biển Nha Trang',
@@ -34,6 +36,7 @@ export const PRESET_MULTI_TRIPS = [
   },
   {
     id: 'ky-quan-mien-bac',
+    zone: 'north',
     title: 'Kỳ Quan Miền Bắc',
     badge: '⛰️⛵ 4N3Đ Gọn đẹp',
     tagline: 'Tràng An – Hang Múa Ninh Bình → Du thuyền Vịnh Hạ Long – Cát Bà',
@@ -44,6 +47,7 @@ export const PRESET_MULTI_TRIPS = [
   },
   {
     id: 'duyen-hai-nang-gio',
+    zone: 'central',
     title: 'Duyên Hải Nắng Gió',
     badge: '🏜️🏖️ Cung đường biển',
     tagline: 'Đồi cát Bàu Trắng Mũi Né → Biển xanh Kỳ Co & Gành Đá Đĩa',
@@ -54,6 +58,7 @@ export const PRESET_MULTI_TRIPS = [
   },
   {
     id: 'san-may-tay-dong-bac',
+    zone: 'north',
     title: 'Săn Mây Tây – Đông Bắc',
     badge: '🏔️ Phượt thủ mê',
     tagline: 'Nóc nhà Fansipan Sa Pa → Đèo Mã Pí Lèng & Sông Nho Quế Hà Giang',
@@ -63,7 +68,79 @@ export const PRESET_MULTI_TRIPS = [
     ]
   },
   {
+    id: 'dong-bac-hung-vi',
+    zone: 'north',
+    title: 'Đông Bắc Hùng Vĩ',
+    badge: '🌊⛰️ Cung phượt số 1',
+    tagline: 'Mã Pí Lèng Hà Giang → Đèo Mẻ Pia 14 tầng → Thác Bản Giốc Cao Bằng',
+    stops: [
+      { id: 'ha-giang', days: 3 },
+      { id: 'cao-bang', days: 3 }
+    ]
+  },
+  {
+    id: 'tay-bac-tu-dai-dinh-deo',
+    zone: 'north',
+    title: 'Tây Bắc Tứ Đại Đỉnh Đèo',
+    badge: '☁️🌾 Săn mây – Mùa vàng',
+    tagline: 'Đồi chè Mộc Châu → Biển mây Tà Xùa – Đèo Khau Phạ → Đỉnh Fansipan Sa Pa',
+    stops: [
+      { id: 'moc-chau', days: 2 },
+      { id: 'ta-xua-mu-cang-chai', days: 2 },
+      { id: 'sa-pa', days: 2 }
+    ]
+  },
+  {
+    id: 'dai-ngan-tay-nguyen',
+    zone: 'highlands',
+    title: 'Đại Ngàn Tây Nguyên',
+    badge: '🌲☕ Xuyên cao nguyên',
+    tagline: 'Phố hoa Đà Lạt → Thủ phủ Cà phê Buôn Ma Thuột → Rừng thông Măng Đen',
+    stops: [
+      { id: 'da-lat', days: 2 },
+      { id: 'buon-ma-thuot', days: 2 },
+      { id: 'mang-den', days: 2 }
+    ]
+  },
+  {
+    id: 'di-san-bac-trung-bo',
+    zone: 'central',
+    title: 'Kỳ Quan Hang Động – Di Sản',
+    badge: '🦇🏯 Xuyên Miền Trung',
+    tagline: 'Động Phong Nha – Thiên Đường → Cố đô Huế → Đèo Hải Vân → Đà Nẵng – Hội An',
+    stops: [
+      { id: 'phong-nha', days: 2 },
+      { id: 'hue', days: 2 },
+      { id: 'da-nang', days: 2 },
+      { id: 'hoi-an', days: 1 }
+    ]
+  },
+  {
+    id: 'cung-bien-dep-nhat-vn',
+    zone: 'central',
+    title: 'Cung Biển Đẹp Nhất VN (DT702)',
+    badge: '🏖️🏍️ Biển xanh nắng vàng',
+    tagline: 'Đồi cát Bàu Trắng Mũi Né → Hang Rái – Vịnh Vĩnh Hy → Biển Nha Trang',
+    stops: [
+      { id: 'mui-ne', days: 2 },
+      { id: 'vinh-hy-ninh-thuan', days: 2 },
+      { id: 'nha-trang', days: 2 }
+    ]
+  },
+  {
+    id: 'mien-tay-dao-ngoc',
+    zone: 'south',
+    title: 'Miền Tây Sông Nước – Đảo Ngọc',
+    badge: '🚤🌴 Chợ nổi → Biển đảo',
+    tagline: 'Chợ nổi Cái Răng – Cồn Sơn Cần Thơ → Tàu cao tốc Hà Tiên ra Phú Quốc',
+    stops: [
+      { id: 'can-tho-mien-tay', days: 2 },
+      { id: 'phu-quoc', days: 3 }
+    ]
+  },
+  {
     id: 'bien-dao-do-thi-sea',
+    zone: 'intl',
     title: 'Singapore – Bali',
     badge: '🌴🏙️ Miễn visa',
     tagline: 'Thành phố tương lai Singapore → Nghỉ dưỡng villa & Nusa Penida Bali',
@@ -74,6 +151,7 @@ export const PRESET_MULTI_TRIPS = [
   },
   {
     id: 'dong-a-hai-quoc-gia',
+    zone: 'intl',
     title: 'Nhật Bản – Hàn Quốc',
     badge: '🌸 Đông Á mơ ước',
     tagline: 'Tokyo – Núi Phú Sĩ – Kyoto → Bay thẳng sang Seoul – Đảo Jeju',
@@ -84,6 +162,7 @@ export const PRESET_MULTI_TRIPS = [
   },
   {
     id: 'giac-mo-chau-au',
+    zone: 'intl',
     title: 'Pháp – Thụy Sĩ Alps',
     badge: '🗼🏔️ Châu Âu kinh điển',
     tagline: 'Kinh đô ánh sáng Paris → Tàu cao tốc TGV tới dãy Alps Thụy Sĩ',
@@ -109,6 +188,20 @@ const INTERCITY_ROUTES = {
   'moc-chau|sa-pa': { modeId: 'bus', icon: '🚌', mode: 'Xe tuyến Tây Bắc / Tự lái', duration: '7 tiếng (310km)', costPerPerson: 350000, pricingType: 'perPerson', note: 'Cung đường hùng vĩ qua Đèo Pha Đin – Lai Châu – Đèo Ô Quy Hồ' },
   'moc-chau|ninh-binh': { modeId: 'bus', icon: '🚌', mode: 'Limousine / Ô tô cá nhân', duration: '4 tiếng (185km)', costPerPerson: 260000, pricingType: 'perPerson', note: 'Chạy tuyến Hòa Bình – Đèo Đá Trắng – Mai Châu – Mộc Châu cực đẹp' },
   'da-nang|quy-nhon-phu-yen': { modeId: 'train', icon: '🚂', mode: 'Tàu hỏa SE / Xe khách', duration: '5–5,5 tiếng (300km)', costPerPerson: 320000, pricingType: 'perPerson', note: 'Tàu SE nối Ga Đà Nẵng ↔ Ga Diêu Trì (Quy Nhơn) êm ái ngắm đồng quê miền Trung' },
+  'ha-giang|cao-bang': { modeId: 'motorbike', icon: '🏍️', mode: 'Phượt xe máy / Ô tô qua Đèo Mẻ Pia', duration: '5,5–6 tiếng (215km)', costPerPerson: 240000, pricingType: 'perPerson', note: 'Chạy trục Mèo Vạc → Bảo Lạc → Đèo Mẻ Pia 14 tầng → TP. Cao Bằng cực kỳ hùng vĩ!' },
+  'cao-bang|ha-long-cat-ba': { modeId: 'bus', icon: '🚌', mode: 'Xe liên tỉnh / Tự lái QL4A – QL18', duration: '6,5 tiếng (310km)', costPerPerson: 320000, pricingType: 'perPerson', note: 'Cung nối thẳng núi rừng Đông Bắc xuống vịnh biển Hạ Long qua Lạng Sơn – Tiên Yên' },
+  'moc-chau|ta-xua-mu-cang-chai': { modeId: 'motorbike', icon: '🏍️', mode: 'Phượt xe máy / Ô tô qua phà Vạn Yên', duration: '3,5–4 tiếng (115km)', costPerPerson: 180000, pricingType: 'perPerson', note: 'Cung đường săn mây nối thẳng Mộc Châu → Phù Yên → Bắc Yên → Tà Xùa siêu đẹp!' },
+  'ta-xua-mu-cang-chai|sa-pa': { modeId: 'bus', icon: '🚌', mode: 'Xe tuyến Tây Bắc / Phượt Đèo Ô Quy Hồ', duration: '4–4,5 tiếng (145km)', costPerPerson: 220000, pricingType: 'perPerson', note: 'Chạy QL32 từ Mù Cang Chải qua Than Uyên → Đèo Ô Quy Hồ thẳng tới thị xã Sa Pa!' },
+  'da-lat|buon-ma-thuot': { modeId: 'bus', icon: '🚌', mode: 'Xe khách / Tự lái QL27 qua Hồ Lắk', duration: '4,5 tiếng (190km)', costPerPerson: 210000, pricingType: 'perPerson', note: 'Chạy dọc QL27 ngắm rừng thông, Đèo Phú Sơn, Hồ Lắk & Đá Voi Mẹ trên đường sang Ban Mê' },
+  'buon-ma-thuot|mang-den': { modeId: 'bus', icon: '🚌', mode: 'Xe tuyến QL14 / Tự lái đường Hồ Chí Minh', duration: '5 tiếng (240km)', costPerPerson: 260000, pricingType: 'perPerson', note: 'Đường Hồ Chí Minh rộng phẳng qua Biển Hồ Pleiku – Kon Tum rồi leo đèo Măng Đen mát rượi' },
+  'mang-den|quy-nhon-phu-yen': { modeId: 'bus', icon: '🚌', mode: 'Xe khách / Phượt đèo Vi Ô Lắk – An Khê', duration: '3,5–4 tiếng (175km)', costPerPerson: 220000, pricingType: 'perPerson', note: 'Đổ đèo từ cao nguyên 1.200m thẳng xuống biển xanh Quy Nhơn siêu đã!' },
+  'phong-nha|hue': { modeId: 'train', icon: '🚂', mode: 'Tàu hỏa SE / Limousine cao tốc Cam Lộ', duration: '3–3,5 tiếng (170km)', costPerPerson: 210000, pricingType: 'perPerson', note: 'Chạy cao tốc Cam Lộ – La Sơn hoặc tàu SE từ Ga Đồng Hới tới Ga Huế êm ru' },
+  'ninh-binh|phong-nha': { modeId: 'train', icon: '🚂', mode: 'Tàu đêm SE / Xe cabin cao tốc Bắc – Nam', duration: '7,5–8 tiếng (400km)', costPerPerson: 420000, pricingType: 'perPerson', note: 'Đi tàu đêm SE từ Ga Ninh Bình ngủ 1 giấc tới sáng tại Ga Đồng Hới rất tiết kiệm thời gian!' },
+  'mui-ne|vinh-hy-ninh-thuan': { modeId: 'motorbike', icon: '🏍️', mode: 'Phượt cung ven biển Bàu Trắng – Cà Ná – DT702', duration: '3,5 tiếng (165km)', costPerPerson: 180000, pricingType: 'perPerson', note: 'Cung đường ven biển đẹp bậc nhất Việt Nam ngang qua Bàu Trắng, Mũi Dinh và Hang Rái!' },
+  'vinh-hy-ninh-thuan|nha-trang': { modeId: 'car', icon: '🚗', mode: 'Ô tô / Phượt đường biển Bình Tiên – Cam Ranh', duration: '2–2,5 tiếng (95km)', costPerPerson: 160000, pricingType: 'perPerson', note: 'Đoạn đường biển DT702 nối Bình Tiên – Đèo Cù Hin thẳng vào TP. Nha Trang đẹp mê hồn!' },
+  'vinh-hy-ninh-thuan|da-lat': { modeId: 'bus', icon: '🚌', mode: 'Limousine / Phượt Đèo Ngoạn Mục', duration: '3 tiếng (125km)', costPerPerson: 190000, pricingType: 'perPerson', note: 'Từ biển nắng Vĩnh Hy leo Đèo Ngoạn Mục (Sông Pha) lên thẳng cao nguyên Đà Lạt!' },
+  'can-tho-mien-tay|phu-quoc': { modeId: 'ferry', icon: '⛴️', mode: 'Xe tới Rạch Giá/Hà Tiên + Tàu cao tốc Phú Quốc', duration: '4,5–5 tiếng trọn gói', costPerPerson: 520000, pricingType: 'perPerson', note: 'Đi xe Phương Trang xuống bến tàu Rạch Giá/Hà Tiên rồi lên tàu cao tốc Superdong ra đảo!' },
+  'can-tho-mien-tay|con-dao': { modeId: 'ferry', icon: '⛴️', mode: 'Xe tới cảng Trần Đề + Tàu cao tốc Côn Đảo', duration: '4 tiếng trọn gói', costPerPerson: 560000, pricingType: 'perPerson', note: 'Chạy 1,5h xuống cảng Trần Đề (Sóc Trăng) rồi đi tàu cao tốc 2,5h ra Côn Đảo (hoặc bay thẳng từ VCA)' },
   'phu-quoc|con-dao': { modeId: 'flight', icon: '✈️', mode: 'Bay nối chuyến qua TP.HCM', duration: '3,5 tiếng (gồm transit)', costPerPerson: 2600000, pricingType: 'perPerson', note: 'Chưa có đường bay thẳng giữa 2 đảo, bay ngắn qua Tân Sơn Nhất' },
   'paris-nice|switzerland': { modeId: 'train', icon: '🚂', mode: 'Tàu cao tốc TGV Lyria', duration: '4 tiếng (Paris ↔ Zurich/Basel)', costPerPerson: 2200000, pricingType: 'perPerson', note: 'Đặt trước 1–2 tháng trên SNCF Connect chỉ từ ~65–85 EUR/chiều, cảnh đồng quê siêu đẹp!' },
   'tokyo-kyoto|seoul-jeju': { modeId: 'flight', icon: '✈️', mode: 'Bay thẳng Đông Á (Zipair/JinAir)', duration: '2h15p bay thẳng', costPerPerson: 2900000, pricingType: 'perPerson', note: 'Rất nhiều chuyến giá tốt nối Kansai (Osaka/Kyoto) ↔ Incheon (Seoul) chỉ ~2,5–3,2tr' },
