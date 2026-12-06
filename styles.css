@@ -726,6 +726,185 @@ html[data-theme="dark"] .modal-close {
   100% { transform: scale(1); }
 }
 
+/* =========================================================
+   REAL-TIME LIVE TELEMETRY (WEATHER, UV/AQI, FOREX, CLOCK)
+   ========================================================= */
+.card-live-weather-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(11, 24, 36, 0.72);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+  font-size: 0.73rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stop-live-temp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.live-telemetry-card {
+  margin-top: 16px;
+  background: linear-gradient(135deg, rgba(13, 122, 113, 0.08), rgba(37, 99, 235, 0.07));
+  border: 1.5px solid rgba(13, 122, 113, 0.24);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+html[data-theme="dark"] .live-telemetry-card {
+  background: linear-gradient(135deg, rgba(16, 42, 54, 0.88), rgba(15, 28, 46, 0.88));
+  border-color: rgba(45, 212, 191, 0.28);
+}
+
+.live-tel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.live-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  color: var(--emerald);
+  font-size: 0.73rem;
+  font-weight: 800;
+}
+
+.live-tel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.live-tel-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.live-tel-stat small {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.live-tel-stat strong {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.live-tel-stat span {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.forecast-5day-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.forecast-day-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 9px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.forecast-day-tile small {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.forecast-day-tile .f-icon {
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+
+.forecast-day-tile strong {
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+.forecast-day-tile .f-rain {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.live-forex-box {
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.forex-converter-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.forex-converter-inline input {
+  width: 130px;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--ink);
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .live-tel-grid {
+    grid-template-columns: 1fr;
+  }
+  .forecast-5day-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 /* Accessibility: Respect user reduced-motion preference */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

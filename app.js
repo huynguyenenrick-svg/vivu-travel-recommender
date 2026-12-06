@@ -40,6 +40,15 @@ import {
 import { parseTravelPrompt } from './utils/smartPrompt.js';
 import { createViVuLiveMap, computeRouteDistanceKm } from './utils/interactiveMap.js';
 import { renderTravelPosterCanvas } from './utils/posterGenerator.js';
+import {
+  getDestLiveMeta,
+  formatLocalTimeAtDest,
+  mapTempToOutfitWeatherMode,
+  fetchAllDestinationsLiveWeather,
+  getCachedWeather,
+  fetchDestinationLiveTelemetry,
+  fetchLiveExchangeRates
+} from './utils/liveData.js';
 
 const MAX_SLIDER_BUDGET = 70000000;
 
@@ -551,6 +560,7 @@ function renderDestinations(animate = true) {
         .map((f) => f.dish)
         .join(' • ');
 
+      const liveW = getCachedWeather(dest.id);
       return `
         <article class="dest-card glare-target" style="--stagger: ${stagger}ms; ${!animate ? 'animation:none;' : ''}">
           <div class="dest-media" style="background: ${dest.gradient}" data-open-detail="${dest.id}">
@@ -558,6 +568,11 @@ function renderDestinations(animate = true) {
             <div class="dest-media-overlay"></div>
             <div class="dest-top-badges">
               <span class="region-pill">${regionText}</span>
+              ${
+                liveW
+                  ? `<span class="card-live-weather-pill" title="Thời tiết thời gian thực tại ${dest.name}: ${liveW.label} (${liveW.temp}°C)">${liveW.icon} ${liveW.temp}°C</span>`
+                  : ''
+              }
               ${
                 showMatch
                   ? `<span class="match-pill ${matchClass}">✨ ${dest.matchScore}% hợp gu</span>`
@@ -754,6 +769,14 @@ function openDetailModal(destId, jumpSection = null) {
       </div>
 
       <p class="detail-desc-lead">${dest.description}</p>
+
+      <!-- LIVE REAL-TIME TELEMETRY (WEATHER + 5-DAY FORECAST + UV/AQI + LOCAL CLOCK + FOREX) -->
+      <div class="live-telemetry-card" id="liveTelemetryRoot">
+        <div class="live-tel-header">
+          <span class="live-badge-pill"><span class="live-pulse-dot"></span> Đang tải dữ liệu thời gian thực tại ${dest.name}...</span>
+          <span class="muted" style="font-size:0.78rem;">🕐 Giờ địa phương: <strong>${formatLocalTimeAtDest(dest.id)}</strong></span>
+        </div>
+      </div>
 
       <!-- =====================================
            SECTION 1: HOURLY DAY-BY-DAY ITINERARY
@@ -2352,11 +2375,129 @@ function openDetailModal(destId, jumpSection = null) {
     btn.textContent = nowComp ? '⚖️ Đang trong danh sách so sánh' : '⚖️ Thêm vào So sánh';
   });
 
+  // Load & Render Live Real-Time Telemetry (Open-Meteo Weather, 5-day Forecast, UV/AQI, Local Clock & Live Forex)
+  async function loadDetailLiveTelemetry() {
+    const root = document.getElementById('liveTelemetryRoot');
+    if (!root) return;
+    const liveMeta = getDestLiveMeta(dest.id);
+    const [tel, forex] = await Promise.all([
+      fetchDestinationLiveTelemetry(dest.id),
+      liveMeta.currency !== 'VND' ? fetchLiveExchangeRates() : Promise.resolve(null)
+    ]);
+    // Ensure user hasn't closed/switched modal while awaiting
+    if (state.activeDetailId !== dest.id || !document.getElementById('liveTelemetryRoot')) return;
+
+    if (!tel) {
+      root.innerHTML = `
+        <div class="live-tel-header">
+          <span class="live-badge-pill">🕐 Giờ địa phương tại ${dest.name}: ${formatLocalTimeAtDest(dest.id)}</span>
+          <span class="muted" style="font-size:0.76rem;">Không thể kết nối máy chủ thời tiết lúc này</span>
+        </div>
+      `;
+      return;
+    }
+
+    const calcNow = computePlanBreakdown(dest, plan);
+    const rateFromVnd = forex?.rates?.[liveMeta.currency] || null;
+    const vndPerUnit = rateFromVnd ? Math.round(1 / rateFromVnd) : null;
+    const tripInForeign = rateFromVnd ? Math.round(calcNow.perPerson * rateFromVnd) : null;
+
+    root.innerHTML = `
+      <div class="live-tel-header">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="live-badge-pill"><span class="live-pulse-dot"></span> LIVE THỜI GIAN THỰC • Open-Meteo</span>
+          <span class="muted" style="font-size:0.76rem;">Cập nhật ${tel.fetchedAt} • 🕐 Giờ tại ${dest.name}: <strong>${formatLocalTimeAtDest(dest.id)}</strong></span>
+        </div>
+        <button type="button" class="btn btn-outline btn-xs" id="syncOutfitLiveTempBtn">
+          👗 Phối đồ theo nhiệt độ thật (${tel.current.temp}°C) →
+        </button>
+      </div>
+
+      <div class="live-tel-grid">
+        <div class="live-tel-stat">
+          <small>🌡️ THỜI TIẾT HIỆN TẠI</small>
+          <strong>${tel.current.icon} ${tel.current.temp}°C — ${tel.current.label}</strong>
+          <span>Cảm giác như ${tel.current.feelsLike}°C • 💧 Ẩm ${tel.current.humidity}% • 💨 Gió ${tel.current.wind} km/h</span>
+        </div>
+        <div class="live-tel-stat">
+          <small>🍃 CHẤT LƯỢNG KHÔNG KHÍ (AQI)</small>
+          <strong>${tel.air.aqi !== null ? `AQI ${tel.air.aqi} — ${tel.air.aqiInfo.label}` : 'Không khí ổn định'}</strong>
+          <span>${tel.air.pm25 ? `Bụi mịn PM2.5: ${tel.air.pm25} µg/m³` : 'Dữ liệu Open-Meteo Air Quality'}</span>
+        </div>
+        <div class="live-tel-stat">
+          <small>☀️ CHỈ SỐ TIA CỰC TÍM (UV)</small>
+          <strong>${tel.air.uv !== null ? `UV ${tel.air.uv} — ${tel.air.uvInfo.label}` : 'UV ổn định'}</strong>
+          <span>Gợi ý mang kem chống nắng & kính râm khi ra ngoài</span>
+        </div>
+      </div>
+
+      <div>
+        <small class="muted" style="font-weight:700;display:block;margin-bottom:6px;">📅 Dự báo thực tế 5 ngày tới tại ${dest.name}:</small>
+        <div class="forecast-5day-grid">
+          ${tel.daily
+            .map(
+              (d) => `
+            <div class="forecast-day-tile" title="${d.desc}">
+              <small>${d.label}</small>
+              <span class="f-icon">${d.icon}</span>
+              <strong>${d.min}° – ${d.max}°C</strong>
+              <span class="f-rain">💧 ${d.rainPct}% mưa</span>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+
+      ${
+        rateFromVnd
+          ? `
+        <div class="live-forex-box">
+          <div>
+            <strong style="font-size:0.84rem;color:var(--primary);">💱 Tỷ giá thực tế hôm nay (${forex.updatedText}): 1 ${liveMeta.currency} ≈ ${vndPerUnit.toLocaleString('vi-VN')} đ</strong>
+            <div class="muted" style="font-size:0.77rem;">
+              Dự toán chuyến đi (~${formatVND(calcNow.perPerson)}/ng) ≈ <strong>${liveMeta.symbol}${tripInForeign.toLocaleString('vi-VN')} ${liveMeta.currency}</strong>
+            </div>
+          </div>
+          <div class="forex-converter-inline">
+            <input type="text" id="liveForexVndInput" value="${formatNumberInput(1000000)}" aria-label="Nhập số tiền VNĐ" />
+            <span class="muted" style="font-size:0.78rem;font-weight:700;">đ ≈</span>
+            <strong id="liveForexOut" style="color:var(--accent);font-size:0.9rem;">${liveMeta.symbol}${Math.round(1000000 * rateFromVnd).toLocaleString('vi-VN')} ${liveMeta.currency}</strong>
+          </div>
+        </div>
+      `
+          : ''
+      }
+    `;
+
+    root.querySelector('#syncOutfitLiveTempBtn')?.addEventListener('click', () => {
+      currentWeatherMode = mapTempToOutfitWeatherMode(tel.current.temp);
+      renderOutfitStudio();
+      document.getElementById('sec-outfit')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast(`🌡️ Đã đồng bộ phối đồ theo nhiệt độ thực tế ${tel.current.temp}°C tại ${dest.name}!`);
+    });
+
+    const fxIn = root.querySelector('#liveForexVndInput');
+    const fxOut = root.querySelector('#liveForexOut');
+    if (fxIn && fxOut && rateFromVnd) {
+      fxIn.addEventListener('input', () => {
+        const vnd = parseVNDString(fxIn.value);
+        const converted = vnd * rateFromVnd;
+        const formatted = converted >= 100 ? Math.round(converted).toLocaleString('vi-VN') : converted.toFixed(2);
+        fxOut.textContent = `${liveMeta.symbol}${formatted} ${liveMeta.currency}`;
+      });
+      fxIn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fxIn.blur(); }
+      });
+    }
+  }
+
   renderPackingChecklist();
   renderOutfitStudio();
   renderExtraItems();
   syncStudioUI(false);
   openOverlay('detailModal');
+  loadDetailLiveTelemetry();
 
   if (jumpSection) {
     setTimeout(() => {
@@ -3085,6 +3226,11 @@ function renderTripBuilderBody() {
                     <span class="stop-num-badge">Chặng ${idx + 1}</span>
                     <strong style="font-size:1rem;">${st.dest.name}</strong>
                     <span class="muted" style="font-size:0.8rem;">${st.dest.country}</span>
+                    ${
+                      getCachedWeather(st.dest.id)
+                        ? `<span class="stop-live-temp">${getCachedWeather(st.dest.id).icon} ${getCachedWeather(st.dest.id).temp}°C lúc này</span>`
+                        : ''
+                    }
                     ${st.isCustomized ? `<span class="stop-custom-badge">✏️ Đã tinh chỉnh</span>` : ''}
                   </div>
                   <div class="muted" style="font-size:0.8rem;">
@@ -4738,3 +4884,11 @@ initScrollRevealAnd3DTilt();
 initMotionSuite();
 initLiveMap();
 hydrateSharedTripFromHash();
+
+// Background real-time batch fetch (Open-Meteo 32 destinations + Live Exchange Rates)
+Promise.all([fetchAllDestinationsLiveWeather(DESTINATIONS), fetchLiveExchangeRates()]).then(() => {
+  renderDestinations(false);
+  if (document.getElementById('tripBuilderModal')?.classList.contains('is-open')) {
+    renderTripBuilderBody();
+  }
+});

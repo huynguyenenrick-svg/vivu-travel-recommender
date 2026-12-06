@@ -74,6 +74,11 @@ Sau đó mở trình duyệt tại địa chỉ: `http://localhost:8080`
 
 ## 🛠️ Công Nghệ Sử Dụng
 - **Frontend:** HTML5, CSS3 (Custom Properties, Grid/Flexbox, `backdrop-filter` Liquid Glass), JavaScript ES6+ Modules.
+- **Dữ liệu thời gian thực (Real-Time REST APIs — không cần API key):**
+  - **Open-Meteo Forecast API:** Tải đồng loạt nhiệt độ thực tế của 32 điểm đến lên thẻ, kèm dự báo 5 ngày tới (nhiệt độ, `% mưa`) và đồng bộ 1 chạm sang Studio Phối đồ.
+  - **Open-Meteo Air Quality API:** Chỉ số chất lượng không khí (AQI, PM2.5) & chỉ số tia cực tím (UV) trực tiếp tại từng địa danh.
+  - **ExchangeRate Open API (`open.er-api.com`):** Tỷ giá ngoại tệ hôm nay (JPY, KRW, THB, SGD, EUR, CHF, AUD, TWD, CNY, IDR) kèm máy tính đổi tiền VNĐ trực tiếp.
+  - **Đồng hồ giờ địa phương thực tế** theo múi giờ chuẩn IANA (`Intl.DateTimeFormat`).
 - **Trực quan hóa & Tính năng nổi bật (WOW Suite):**
   - **Bản đồ tương tác trực tiếp (Leaflet + OpenStreetMap):** 32 ghim ảnh thật, tự vẽ đường nối cong phát sáng kèm tính tổng quãng đường (km) và đồng bộ Sáng/Tối.
   - **Trợ lý AI Prompt 1 câu nói:** Phân tích câu tiếng Việt tự nhiên (số người, nơi xuất phát, số ngày, ngân sách, phương tiện, vùng miền) và dựng trọn hành trình tức thì.
