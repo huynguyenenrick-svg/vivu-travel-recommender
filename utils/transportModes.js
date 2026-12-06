@@ -1,6 +1,44 @@
 // Dữ liệu phương tiện di chuyển đa dạng cho 25 điểm đến
 // pricingType: 'perPerson' (tính theo đầu người) | 'perCar' (tính theo xe 4-5 chỗ, chia đều nhóm) | 'perBike' (tính theo xe máy 2 người/xe)
 
+export const ORIGIN_CITIES = {
+  hcm: { id: 'hcm', label: 'TP.HCM', short: 'TP.HCM', zone: 'south', mapsName: 'Ho Chi Minh City, Vietnam', flightName: 'Ho Chi Minh City' },
+  hn: { id: 'hn', label: 'Hà Nội', short: 'Hà Nội', zone: 'north', mapsName: 'Hanoi, Vietnam', flightName: 'Hanoi' },
+  dn: { id: 'dn', label: 'Đà Nẵng', short: 'Đà Nẵng', zone: 'central', mapsName: 'Da Nang, Vietnam', flightName: 'Da Nang' }
+};
+
+const DEST_ZONE_MAP = {
+  'ha-giang': 'north',
+  'sa-pa': 'north',
+  'ha-long-cat-ba': 'north',
+  'ninh-binh': 'north',
+  'moc-chau': 'north',
+  'cao-bang': 'north',
+  'ta-xua-mu-cang-chai': 'north',
+  'phong-nha': 'central',
+  'hue': 'central',
+  'da-nang': 'central',
+  'hoi-an': 'central',
+  'quy-nhon-phu-yen': 'central',
+  'mang-den': 'central',
+  'nha-trang': 'south',
+  'da-lat': 'south',
+  'mui-ne': 'south',
+  'vinh-hy-ninh-thuan': 'south',
+  'buon-ma-thuot': 'south',
+  'can-tho-mien-tay': 'south',
+  'phu-quoc': 'south',
+  'con-dao': 'south'
+};
+
+export function getOriginMeta(originId = 'hcm') {
+  return ORIGIN_CITIES[originId] || ORIGIN_CITIES.hcm;
+}
+
+export function getDestZone(dest) {
+  return DEST_ZONE_MAP[dest.id] || (dest.region === 'vietnam' ? 'central' : 'intl');
+}
+
 export const TRANSPORT_MODE_META = {
   flight: { id: 'flight', label: 'Máy bay', icon: '✈️', unitLabel: 'vé khứ hồi / người', pricingType: 'perPerson' },
   bus: { id: 'bus', label: 'Xe khách / Limousine', icon: '🚌', unitLabel: 'vé khứ hồi / người', pricingType: 'perPerson' },
@@ -162,12 +200,107 @@ const DEST_TRANSPORT_MAP = {
   ]
 };
 
-export function getTransportOptions(dest) {
+export function getTransportOptions(dest, originId = 'hcm') {
+  const origin = getOriginMeta(originId);
+
   if (DEST_TRANSPORT_MAP[dest.id]) {
-    return DEST_TRANSPORT_MAP[dest.id].map((opt) => ({
+    const baseList = DEST_TRANSPORT_MAP[dest.id].map((opt) => ({
       ...TRANSPORT_MODE_META[opt.mode],
       ...opt
     }));
+
+    if (dest.region !== 'vietnam') {
+      return baseList.map((o) => ({
+        ...o,
+        note: `${o.note} (xuất phát từ ${origin.label})`
+      }));
+    }
+
+    const dZone = getDestZone(dest);
+    // Same-city special case (e.g. Đà Nẵng origin -> Đà Nẵng / Hội An)
+    if (origin.id === 'dn' && (dest.id === 'da-nang' || dest.id === 'hoi-an')) {
+      return [
+        { ...TRANSPORT_MODE_META.motorbike, mode: 'motorbike', costVND: 80000, duration: '15–40 phút từ trung tâm Đà Nẵng', note: `Di chuyển ngay trong khu vực ${origin.label} – Hội An siêu gọn nhẹ` },
+        { ...TRANSPORT_MODE_META.car, mode: 'car', costVND: 220000, duration: '15–35 phút từ Đà Nẵng', note: 'Ô tô riêng / Grab đưa đón tận nơi' },
+        { ...TRANSPORT_MODE_META.bus, mode: 'bus', costVND: 120000, duration: '30–45 phút', note: 'Xe buýt / shuttle bus nội vùng Đà Nẵng – Hội An' }
+      ];
+    }
+
+    // Same region zone as destination -> local/short-range defaults already match closely
+    if (origin.zone === dZone) {
+      return baseList;
+    }
+
+    // Different region zone -> cross-region travel! Prioritize Flight, adjust overland costs & durations realistically
+    const isCrossNorthSouth =
+      (origin.zone === 'north' && dZone === 'south') || (origin.zone === 'south' && dZone === 'north');
+    const isIsland = dest.id === 'phu-quoc' || dest.id === 'con-dao';
+
+    const adjusted = baseList.map((opt) => {
+      if (opt.mode === 'flight') {
+        const flightBase = isCrossNorthSouth ? Math.max(opt.costVND, isIsland ? 3400000 : 2850000) : Math.max(opt.costVND, 2100000);
+        return {
+          ...opt,
+          costVND: Math.round(flightBase / 50000) * 50000,
+          duration: isCrossNorthSouth ? `~2h bay từ ${origin.label} (+ trung chuyển)` : `~1h15p bay từ ${origin.label}`,
+          note: `Bay từ ${origin.label} tới sân bay gần ${dest.name} nhất — nhanh & tiết kiệm sức nhất!`
+        };
+      }
+      if (opt.mode === 'train') {
+        const trainCost = isCrossNorthSouth ? 2100000 : 1250000;
+        return {
+          ...opt,
+          costVND: trainCost,
+          duration: isCrossNorthSouth ? `24–30 tiếng tàu SE từ ${origin.label}` : `10–15 tiếng tàu SE từ ${origin.label}`,
+          note: `Tàu Thống Nhất SE giường nằm mềm xuất phát từ ga ${origin.label}`
+        };
+      }
+      if (opt.mode === 'bus') {
+        const busCost = isCrossNorthSouth ? 1650000 : 950000;
+        return {
+          ...opt,
+          costVND: busCost,
+          duration: isCrossNorthSouth ? `26–32 tiếng xe xuyên Việt từ ${origin.label}` : `11–15 tiếng xe cabin từ ${origin.label}`,
+          note: `Xe giường nằm đường dài xuất phát từ ${origin.label} (nên cân nhắc bay nếu quỹ thời gian ngắn)`
+        };
+      }
+      if (opt.mode === 'car') {
+        const carCost = isCrossNorthSouth ? 4600000 : 2500000;
+        return {
+          ...opt,
+          costVND: carCost,
+          duration: isCrossNorthSouth ? `Roadtrip 2–3 ngày từ ${origin.label}` : `10–14 tiếng cao tốc từ ${origin.label}`,
+          note: `Xăng + phí cao tốc khứ hồi xuất phát từ ${origin.label} (chia đều 4–5 người/xe)`
+        };
+      }
+      if (opt.mode === 'motorbike') {
+        const bikeCost = isCrossNorthSouth ? 1250000 : 680000;
+        return {
+          ...opt,
+          costVND: bikeCost,
+          duration: isCrossNorthSouth ? `Phượt xuyên Việt từ ${origin.label} (hoặc gửi xe tàu hỏa)` : `Phượt liên vùng từ ${origin.label}`,
+          note: `Phượt xuyên miền từ ${origin.label} (mẹo: có thể gửi xe máy theo tàu hỏa SE để đỡ mệt chặng thẳng!)`
+        };
+      }
+      if (opt.mode === 'ferry') {
+        const ferryCost = isCrossNorthSouth ? 2600000 : 1950000;
+        return {
+          ...opt,
+          costVND: ferryCost,
+          duration: `Di chuyển từ ${origin.label} tới cảng + tàu cao tốc`,
+          note: `Kết hợp di chuyển từ ${origin.label} xuống cảng biển rồi đi tàu cao tốc ra ${dest.name}`
+        };
+      }
+      return opt;
+    });
+
+    // Ensure Flight is first (default) for cross-region domestic trips!
+    const flightIdx = adjusted.findIndex((o) => o.mode === 'flight');
+    if (flightIdx > 0) {
+      const [fl] = adjusted.splice(flightIdx, 1);
+      adjusted.unshift(fl);
+    }
+    return adjusted;
   }
 
   // Default for other international flight destinations
@@ -176,8 +309,8 @@ export function getTransportOptions(dest) {
     {
       ...TRANSPORT_MODE_META.flight,
       costVND: dest.flightCostVND,
-      duration: 'Bay quốc tế tiêu chuẩn',
-      note: 'Hãng bay đầy đủ hành lý ký gửi / bay thẳng hoặc 1 điểm dừng đẹp giờ'
+      duration: `Bay quốc tế từ ${origin.label}`,
+      note: `Hãng bay đầy đủ hành lý ký gửi xuất phát từ sân bay ${origin.label}`
     },
     {
       ...TRANSPORT_MODE_META.flight,
@@ -186,14 +319,14 @@ export function getTransportOptions(dest) {
       label: 'Máy bay săn vé rẻ',
       icon: '🏷️',
       costVND: budgetFlight,
-      duration: 'Hãng giá rẻ / săn khuyến mãi sớm',
-      note: 'Đặt trước 2–3 tháng hoặc đi hãng LCC (hành lý xách tay 7kg) tiết kiệm ~18%'
+      duration: `Hãng giá rẻ từ ${origin.label}`,
+      note: `Đặt trước 2–3 tháng từ ${origin.label} (hành lý xách tay 7kg) tiết kiệm ~18%`
     }
   ];
 }
 
-export function getDefaultTransportOption(dest) {
-  return getTransportOptions(dest)[0];
+export function getDefaultTransportOption(dest, originId = 'hcm') {
+  return getTransportOptions(dest, originId)[0];
 }
 
 export function computeTransportGroupCost(option, unitCost, people) {
@@ -293,7 +426,7 @@ function buildArrivalCopy(dest, opt, prevLeg = null) {
   return map[mode] || map.bus;
 }
 
-function buildDepartureCopy(dest, opt, nextLeg = null) {
+function buildDepartureCopy(dest, opt, nextLeg = null, originLabel = '') {
   if (nextLeg) {
     return {
       prefix: `Trả phòng & Khởi hành sang ${nextLeg.to.name} (${nextLeg.icon} ${nextLeg.mode})`,
@@ -301,31 +434,32 @@ function buildDepartureCopy(dest, opt, nextLeg = null) {
     };
   }
 
+  const backTo = originLabel ? ` về ${originLabel}` : ' về nhà';
   const mode = opt.mode === 'flight-saver' ? 'flight' : opt.mode;
   const durationText = opt.duration ? ` (${opt.duration})` : '';
   const map = {
     motorbike: {
-      prefix: `🏍️ Trả phòng & Chạy xe máy về nhà`,
-      detail: `Kiểm tra kỹ phanh, lốp, đổ đầy bình xăng và chằng gọn hành lý trước khi lên đường chạy xe máy về${durationText}. Nên xuất phát sớm để tránh chạy đèo/đường tối. ${opt.note}.`
+      prefix: `🏍️ Trả phòng & Chạy xe máy${backTo}`,
+      detail: `Kiểm tra kỹ phanh, lốp, đổ đầy bình xăng và chằng gọn hành lý trước khi lên đường chạy xe máy${backTo}${durationText}. Nên xuất phát sớm để tránh chạy đèo/đường tối. ${opt.note}.`
     },
     car: {
-      prefix: `🚗 Trả phòng & Lái ô tô cá nhân về nhà`,
-      detail: `Chất hành lý, đặc sản lên cốp xe và lái ô tô về${durationText}. ${opt.note}. Có thể dừng nghỉ uống cà phê giữa chặng thoải mái.`
+      prefix: `🚗 Trả phòng & Lái ô tô cá nhân${backTo}`,
+      detail: `Chất hành lý, đặc sản lên cốp xe và lái ô tô${backTo}${durationText}. ${opt.note}. Có thể dừng nghỉ uống cà phê giữa chặng thoải mái.`
     },
     train: {
-      prefix: `🚂 Trả phòng & Ra ga lên tàu hỏa về lại`,
+      prefix: `🚂 Trả phòng & Ra ga lên tàu hỏa${backTo}`,
       detail: `Di chuyển ra ga trước giờ tàu chạy 30–40 phút${durationText}. ${opt.note}. Nghỉ ngơi ngắm cảnh trên tàu kết thúc chuyến đi.`
     },
     bus: {
-      prefix: `🚌 Trả phòng & Lên ${opt.label} về lại`,
+      prefix: `🚌 Trả phòng & Lên ${opt.label}${backTo}`,
       detail: `Xe đón tại điểm hẹn / khách sạn trung tâm${durationText}. ${opt.note}. Ngủ một giấc êm ái kết thúc chuyến đi trọn vẹn.`
     },
     ferry: {
-      prefix: `⛴️ Trả phòng & Ra bến tàu cao tốc về đất liền`,
+      prefix: `⛴️ Trả phòng & Ra bến tàu cao tốc${backTo}`,
       detail: `Có mặt tại bến tàu trước giờ khởi hành 30–45 phút${durationText}. ${opt.note}. Kết thúc hành trình biển đảo trọn vẹn.`
     },
     flight: {
-      prefix: `✈️ Trả phòng & Ra sân bay làm thủ tục bay về`,
+      prefix: `✈️ Trả phòng & Ra sân bay làm thủ tục bay${backTo}`,
       detail: `Di chuyển ra sân bay trước giờ bay 90–120 phút${durationText}. ${opt.note}. Kết thúc chuyến đi trọn vẹn.`
     }
   };
@@ -354,9 +488,11 @@ export function adaptDayTimelineForTransport(dest, dayObj, {
   arrivalOpt = null,
   returnOpt = null,
   prevLeg = null,
-  nextLeg = null
+  nextLeg = null,
+  originId = 'hcm'
 } = {}) {
-  const effectiveArrivalOpt = arrivalOpt || getDefaultTransportOption(dest);
+  const originLabel = getOriginMeta(originId).label;
+  const effectiveArrivalOpt = arrivalOpt || getDefaultTransportOption(dest, originId);
   const effectiveReturnOpt = returnOpt || effectiveArrivalOpt;
   const activeMode = prevLeg ? prevLeg.modeId : (effectiveArrivalOpt.mode === 'flight-saver' ? 'flight' : effectiveArrivalOpt.mode);
   const slots = dayObj.timeline || [];
@@ -372,7 +508,6 @@ export function adaptDayTimelineForTransport(dest, dayObj, {
       const keptSuffix = extractSuffixAfterArrival(slot.activity);
       const newActivity = keptSuffix ? `${arrival.prefix} & ${keptSuffix}` : arrival.prefix;
 
-      // Also preserve concrete eatery/spot detail if the original slot had a specific food/place tip
       let newDetail = arrival.detail;
       if (keptSuffix && slot.detail && !/limousine|sân bay|hạ cánh|cao tốc|nhận xe máy/i.test(slot.detail)) {
         newDetail = `${arrival.detail} ${slot.detail}`;
@@ -388,7 +523,7 @@ export function adaptDayTimelineForTransport(dest, dayObj, {
 
     // 2. Adapt Departure Slot (Last Day, Last Slot)
     if (isLastSlot && (nextLeg || DEPARTURE_TRIGGER_RE.test(combinedText))) {
-      const dep = buildDepartureCopy(dest, effectiveReturnOpt, nextLeg);
+      const dep = buildDepartureCopy(dest, effectiveReturnOpt, nextLeg, originLabel);
       const keptPrefix = extractPrefixBeforeDeparture(slot.activity);
       const cleanDep = dep.prefix.replace(/Trả phòng\s*&\s*/i, '');
       const newActivity = keptPrefix ? `${keptPrefix} → ${cleanDep}` : dep.prefix;
@@ -403,7 +538,7 @@ export function adaptDayTimelineForTransport(dest, dayObj, {
     // 3. Soften any stray "limousine / thuê xe máy" text in other slots when user rides own motorbike/car
     let adaptedDetail = softenLocalRentalText(slot.detail, activeMode);
     if (isLastDayOfStop && !isLastSlot && /lên xe limousine|lên xe cabin|ra sân bay/i.test(adaptedDetail)) {
-      const dep = buildDepartureCopy(dest, effectiveReturnOpt, nextLeg);
+      const dep = buildDepartureCopy(dest, effectiveReturnOpt, nextLeg, originLabel);
       adaptedDetail = adaptedDetail.replace(/trước khi (lên xe limousine|lên xe giường nằm|lên xe cabin|ra sân bay)[^.]*\./i, `trước khi ${dep.prefix.replace(/^[^\s]+\s/, '').toLowerCase()}.`);
     }
 
@@ -414,7 +549,7 @@ export function adaptDayTimelineForTransport(dest, dayObj, {
   });
 }
 
-export function adaptDestinationItinerary(dest, transportOpt) {
+export function adaptDestinationItinerary(dest, transportOpt, originId = 'hcm') {
   const days = dest.itinerary || [];
   return days.map((dayObj, dIdx) => ({
     ...dayObj,
@@ -422,7 +557,8 @@ export function adaptDestinationItinerary(dest, transportOpt) {
       isFirstDayOfStop: dIdx === 0,
       isLastDayOfStop: dIdx === days.length - 1,
       arrivalOpt: transportOpt,
-      returnOpt: transportOpt
+      returnOpt: transportOpt,
+      originId
     })
   }));
 }

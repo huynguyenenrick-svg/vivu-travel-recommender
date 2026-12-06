@@ -223,6 +223,18 @@
           </div>
         </div>
 
+        <div class="origin-switcher-bar" id="globalOriginBar">
+          <div class="origin-bar-left">
+            <strong>📍 Bạn xuất phát từ đâu?</strong>
+            <span class="muted">Giá vé, phương tiện & lịch trình tự động điều chỉnh theo nơi khởi hành</span>
+          </div>
+          <div class="origin-pills" id="globalOriginPills">
+            <button type="button" class="mt-mini-pill active" data-origin-city="hcm">🏙️ TP.HCM</button>
+            <button type="button" class="mt-mini-pill" data-origin-city="hn">🏛️ Hà Nội</button>
+            <button type="button" class="mt-mini-pill" data-origin-city="dn">🌊 Đà Nẵng</button>
+          </div>
+        </div>
+
         <div class="quiz-grid" id="quizGridPanel">
           <!-- Region -->
           <div class="filter-group">
@@ -468,10 +480,13 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <p><strong>ViVu.</strong> — Cẩm nang du lịch thực chiến 25 điểm đến Việt Nam & Quốc tế.</p>
+      <p><strong>ViVu.</strong> — Cẩm nang du lịch thực chiến 32 điểm đến khắp Việt Nam & Quốc tế.</p>
       <p class="muted">Ảnh thực tế theo từng địa danh (nguồn Wikimedia Commons CC) • Giá vé & chi phí tinh chỉnh linh hoạt.</p>
     </div>
   </footer>
+
+  <!-- Clean A4 Print / Save as PDF Sheet -->
+  <div id="printSheetRoot" class="print-sheet-root" aria-hidden="true"></div>
 
   <script type="module" src="app.js"></script>
 </body>

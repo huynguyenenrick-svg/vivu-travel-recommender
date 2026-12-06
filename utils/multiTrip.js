@@ -409,7 +409,7 @@ export function normalizeMultiTripState(raw = {}) {
   };
 }
 
-export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate) {
+export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate, originId = 'hcm') {
   const trip = normalizeMultiTripState(rawTrip);
   const validStops = trip.stops
     .map((s) => {
@@ -429,14 +429,14 @@ export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate) {
   const safePeople = trip.people;
   const safeRooms = trip.rooms;
 
-  // 1. Outbound (to first stop) + Return (from last stop) transport
+  // 1. Outbound (from originId to first stop) + Return (from last stop back to originId)
   const firstDest = validStops[0].dest;
   const lastDest = validStops[validStops.length - 1].dest;
-  const outboundOptions = getTransportOptions(firstDest);
-  const returnOptions = getTransportOptions(lastDest);
+  const outboundOptions = getTransportOptions(firstDest, originId);
+  const returnOptions = getTransportOptions(lastDest, originId);
 
-  const outboundOpt = outboundOptions.find((o) => o.mode === trip.outboundMode) || getDefaultTransportOption(firstDest);
-  const returnOpt = returnOptions.find((o) => o.mode === trip.returnMode) || getDefaultTransportOption(lastDest);
+  const outboundOpt = outboundOptions.find((o) => o.mode === trip.outboundMode) || getDefaultTransportOption(firstDest, originId);
+  const returnOpt = returnOptions.find((o) => o.mode === trip.returnMode) || getDefaultTransportOption(lastDest, originId);
 
   const defaultOutboundGroup = computeTransportGroupCost(outboundOpt, outboundOpt.costVND * m.mainTrans, safePeople).total / 2;
   const defaultReturnGroup = computeTransportGroupCost(returnOpt, returnOpt.costVND * m.mainTrans, safePeople).total / 2;
@@ -638,7 +638,8 @@ export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate) {
         arrivalOpt: idx === 0 ? outboundOpt : null,
         prevLeg: idx > 0 ? legs[idx - 1] : null,
         returnOpt: isLast ? returnOpt : null,
-        nextLeg: !isLast ? legs[idx] : null
+        nextLeg: !isLast ? legs[idx] : null,
+        originId
       });
 
       const baseSlots = adaptedSlots.map((slot, sIdx) => ({ ...slot, _srcIdx: sIdx, _isCustom: false }));
@@ -705,6 +706,61 @@ export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate) {
     extrasGroup,
     grandTotal,
     perPerson,
+    originId,
     combinedTimeline
   };
+}
+
+// Mã hóa & giải mã hành trình đa điểm thành URL hash để chia sẻ bạn bè 1 chạm
+export function encodeMultiTripShareHash(rawTrip, originId = 'hcm', checkInDate = '') {
+  const t = normalizeMultiTripState(rawTrip);
+  const payload = {
+    v: 1,
+    o: originId,
+    d: checkInDate,
+    p: t.people,
+    r: t.rooms,
+    t: t.tier,
+    ob: t.outboundMode,
+    rt: t.returnMode,
+    b: t.bufferPct,
+    tg: t.targetPerPerson,
+    s: t.stops.map((st) => ({ id: st.id, days: st.days, ...(st.custom && Object.keys(st.custom).length ? { c: st.custom } : {}) })),
+    ...(Object.keys(t.legOverrides).length ? { l: t.legOverrides } : {})
+  };
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function decodeMultiTripShareHash(hashStr) {
+  try {
+    const clean = String(hashStr || '').replace(/^#?trip=/, '').trim();
+    if (!clean) return null;
+    const b64 = clean.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+    const bin = atob(b64 + pad);
+    const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    if (!parsed || !Array.isArray(parsed.s) || parsed.s.length === 0) return null;
+    return {
+      originId: parsed.o || 'hcm',
+      checkInDate: parsed.d || '',
+      trip: normalizeMultiTripState({
+        people: parsed.p,
+        rooms: parsed.r,
+        tier: parsed.t,
+        outboundMode: parsed.ob || null,
+        returnMode: parsed.rt || null,
+        bufferPct: parsed.b || 0,
+        targetPerPerson: parsed.tg || 0,
+        stops: parsed.s.map((st) => ({ id: st.id, days: st.days, ...(st.c ? { custom: st.c } : {}) })),
+        legOverrides: parsed.l || {}
+      })
+    };
+  } catch {
+    return null;
+  }
 }

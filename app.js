@@ -11,7 +11,8 @@ import {
   addDaysToISO,
   buildBookingPartners,
   buildMapsPlaceUrl,
-  buildKlookTicketUrl
+  buildKlookTicketUrl,
+  buildMultiStopMapsUrl
 } from './utils/bookingLinks.js';
 import {
   OUTFIT_AUDIENCES,
@@ -19,6 +20,8 @@ import {
   getOutfitRecommendation
 } from './utils/outfitStylist.js';
 import {
+  ORIGIN_CITIES,
+  getOriginMeta,
   TRANSPORT_MODE_META,
   getTransportOptions,
   getDefaultTransportOption,
@@ -28,7 +31,9 @@ import {
 import {
   PRESET_MULTI_TRIPS,
   computeMultiTripPlan,
-  normalizeMultiTripState
+  normalizeMultiTripState,
+  encodeMultiTripShareHash,
+  decodeMultiTripShareHash
 } from './utils/multiTrip.js';
 
 const MAX_SLIDER_BUDGET = 70000000;
@@ -65,6 +70,7 @@ const state = {
   packingExtras: loadStorage('vivu_packing_extras_v1', {}),
   outfitPrefs: loadStorage('vivu_outfit_prefs_v1', { audience: 'female', vibe: null }),
   checkInDate: loadStorage('vivu_checkin_date_v1', getDefaultCheckInDate(14)),
+  originCity: loadStorage('vivu_origin_city_v1', 'hcm'),
   multiTrip: normalizeMultiTripState(loadStorage('vivu_multi_trip_v1', { stops: [], people: 2, rooms: 1, tier: 'standard' })),
   multiTripUI: { expandedStops: {}, itineraryFilter: 'all', openAddSlotDay: null },
   compare: [],
@@ -169,7 +175,7 @@ function bumpBadge(id) {
 function getBaseUnitCosts(dest) {
   const nights = Math.max(1, dest.recommendedDays - 1);
   const split = dest.costSplit || { stay: 0.38, food: 0.28, transport: 0.16, activities: 0.18 };
-  const defTransport = getDefaultTransportOption(dest);
+  const defTransport = getDefaultTransportOption(dest, state.originCity);
   const stayPerRoomNight = roundStep((dest.dailyCostVND * dest.recommendedDays * split.stay * 2) / nights, 50000);
   const foodPerPersonDay = roundStep(dest.dailyCostVND * split.food, 25000);
   const transportPerPersonDay = roundStep(dest.dailyCostVND * split.transport, 25000);
@@ -186,7 +192,7 @@ function getBaseUnitCosts(dest) {
 
 function createDefaultPlan(dest) {
   const base = getBaseUnitCosts(dest);
-  const defTransport = getDefaultTransportOption(dest);
+  const defTransport = getDefaultTransportOption(dest, state.originCity);
   const people = 2;
   const rooms = 1;
   const days = dest.recommendedDays;
@@ -240,7 +246,7 @@ function isPlanCustomized(dest) {
 }
 
 function getSelectedTransportOption(dest, plan) {
-  const options = getTransportOptions(dest);
+  const options = getTransportOptions(dest, state.originCity);
   return options.find((o) => o.mode === plan.transportMode) || options[0];
 }
 
@@ -369,7 +375,7 @@ function getFilteredDestinations() {
   const q = state.search.trim().toLowerCase();
 
   const list = DESTINATIONS.map((dest) => {
-    const options = getTransportOptions(dest);
+    const options = getTransportOptions(dest, state.originCity);
     let plan = getEffectivePlan(dest);
     // If user explicitly filters by a transport mode and hasn't customized this destination, preview cost with that mode!
     if (state.transportMode !== 'all' && !isPlanCustomized(dest)) {
@@ -670,7 +676,7 @@ function openDetailModal(destId, jumpSection = null) {
   const isFav = state.wishlist.includes(dest.id);
   const isComp = state.compare.includes(dest.id);
 
-  const transportOptions = getTransportOptions(dest);
+  const transportOptions = getTransportOptions(dest, state.originCity);
   // If user is currently filtering by a specific transport mode on the home page, sync modal to that mode immediately
   if (state.transportMode !== 'all') {
     const matchedOpt = transportOptions.find((o) => o.mode === state.transportMode);
@@ -748,6 +754,7 @@ function openDetailModal(destId, jumpSection = null) {
                 .join('')}
             </div>
             <button type="button" class="btn btn-outline btn-xs" id="copyItineraryBtn">📋 Sao chép lịch trình</button>
+            <button type="button" class="btn btn-outline btn-xs" id="printDetailPdfBtn">🖨️ In / Lưu PDF</button>
           </div>
         </div>
 
@@ -1498,7 +1505,8 @@ function openDetailModal(destId, jumpSection = null) {
       nights: calc.nights,
       people: calc.people,
       rooms: calc.rooms,
-      transportMode: calc.transportOpt.mode === 'flight-saver' ? 'flight' : calc.transportOpt.mode
+      transportMode: calc.transportOpt.mode === 'flight-saver' ? 'flight' : calc.transportOpt.mode,
+      originId: state.originCity
     });
 
     grid.innerHTML = partners
@@ -1557,7 +1565,7 @@ function openDetailModal(destId, jumpSection = null) {
     const container = document.getElementById('itineraryContainer');
     if (!container) return;
     const curOpt = getSelectedTransportOption(dest, plan);
-    const adaptedDays = adaptDestinationItinerary(dest, curOpt);
+    const adaptedDays = adaptDestinationItinerary(dest, curOpt, state.originCity);
 
     body.querySelectorAll('#itineraryTransportPills [data-it-tmode]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.itTmode === curOpt.mode);
@@ -1772,12 +1780,13 @@ function openDetailModal(destId, jumpSection = null) {
     showToast(`${picked.icon} Đã đồng bộ lịch trình & chi phí theo ${picked.label}!`);
   });
 
-  // Copy Full Hourly Itinerary (synced with selected transport mode!)
+  // Copy Full Hourly Itinerary (synced with selected transport mode & origin!)
   document.getElementById('copyItineraryBtn')?.addEventListener('click', async () => {
     const curOpt = getSelectedTransportOption(dest, plan);
-    const adaptedDays = adaptDestinationItinerary(dest, curOpt);
+    const adaptedDays = adaptDestinationItinerary(dest, curOpt, state.originCity);
+    const originName = getOriginMeta(state.originCity).label;
     const lines = [
-      `🗺️ LỊCH TRÌNH CHI TIẾT: ${dest.name.toUpperCase()} (${dest.country}) — ${curOpt.icon} ${curOpt.label}`,
+      `🗺️ LỊCH TRÌNH CHI TIẾT: ${dest.name.toUpperCase()} (${dest.country}) — Xuất phát từ ${originName} • ${curOpt.icon} ${curOpt.label}`,
       ...adaptedDays.flatMap((d) => [
         `\n=== NGÀY ${d.day}: ${d.title} ===`,
         d.routeSummary ? `Tuyến đường: ${d.routeSummary}` : '',
@@ -1793,6 +1802,28 @@ function openDetailModal(destId, jumpSection = null) {
     } catch {
       showToast('Đã tạo lịch trình!');
     }
+  });
+
+  // Print / Export PDF for Single Destination
+  document.getElementById('printDetailPdfBtn')?.addEventListener('click', () => {
+    const calc = computePlanBreakdown(dest, plan);
+    const curOpt = calc.transportOpt;
+    const adaptedDays = adaptDestinationItinerary(dest, curOpt, state.originCity);
+    const originName = getOriginMeta(state.originCity).label;
+    triggerPrintSheet({
+      title: `Kế hoạch du lịch: ${dest.name} (${dest.country})`,
+      meta: `Xuất phát từ: ${originName} • Phương tiện: ${curOpt.icon} ${curOpt.label} • ${calc.days}N${calc.nights}Đ • ${calc.people} người • ${calc.rooms} phòng`,
+      totalText: `${formatFullVND(calc.perPerson)} / người (Cả nhóm: ${formatFullVND(calc.grandTotal)})`,
+      budgetCells: CATEGORY_META.map((c) => ({
+        label: `${c.icon} ${c.label}`,
+        value: `${formatVND((calc.categories[c.key] || 0) / calc.people)} / người`
+      })),
+      days: adaptedDays.map((d) => ({
+        heading: `Ngày ${d.day}: ${d.title}`,
+        route: d.routeSummary,
+        slots: d.timeline || []
+      }))
+    });
   });
 
   // Interactive Packing Checklist Persistence
@@ -2550,7 +2581,8 @@ function renderPresetRoutes() {
     const calc = computeMultiTripPlan(
       { stops: preset.stops, people: 2, rooms: 1, tier: 'standard' },
       DESTINATIONS,
-      state.checkInDate
+      state.checkInDate,
+      state.originCity
     );
     if (!calc) return '';
     const thumbs = calc.stops.map((st) => `<img src="${st.dest.image}" alt="${st.dest.name}" loading="lazy" />`).join('');
@@ -2586,7 +2618,7 @@ function renderTripDock() {
     return;
   }
 
-  const calc = computeMultiTripPlan(state.multiTrip, DESTINATIONS, state.checkInDate);
+  const calc = computeMultiTripPlan(state.multiTrip, DESTINATIONS, state.checkInDate, state.originCity);
   if (!calc) return;
 
   dock.classList.add('is-open');
@@ -2655,8 +2687,11 @@ function renderTripBuilderBody() {
     return;
   }
 
-  const calc = computeMultiTripPlan(state.multiTrip, DESTINATIONS, state.checkInDate);
+  const calc = computeMultiTripPlan(state.multiTrip, DESTINATIONS, state.checkInDate, state.originCity);
   if (!calc) return;
+  const originMeta = getOriginMeta(state.originCity);
+  const allDomestic = calc.stops.every((s) => s.dest.region === 'vietnam');
+  const multiMapsUrl = buildMultiStopMapsUrl(calc.stops, state.originCity, allDomestic);
 
   // Donut SVG math
   const r = 46;
@@ -2756,17 +2791,27 @@ function renderTripBuilderBody() {
       <button type="button" class="btn btn-ghost btn-xs" id="builderClearBtn">Xóa hết</button>
     </div>
 
-    <!-- 3. Outbound & Return Main Transport Customizer -->
+    <!-- 3. Outbound & Return Main Transport Customizer + Origin Switcher -->
     <div class="mt-main-transport-box">
       <div class="mt-main-transport-head">
         <div>
-          <strong style="font-size:0.9rem;">🛫 Phương tiện chặng đầu & chặng về (1 lượt đi tới ${calc.stops[0].dest.name} + 1 lượt về từ ${calc.stops[calc.stops.length - 1].dest.name})</strong>
-          <div class="muted" style="font-size:0.77rem;">Chọn loại phương tiện thực tế bạn muốn đi hoặc nhập thẳng giá vé bạn săn được.</div>
+          <strong style="font-size:0.9rem;">🛫 Xuất phát từ ${originMeta.label} → ${calc.stops[0].dest.name} & Về từ ${calc.stops[calc.stops.length - 1].dest.name}</strong>
+          <div class="muted" style="font-size:0.77rem;">Đổi thành phố xuất phát hoặc loại phương tiện thực tế bạn muốn đi — lịch trình & giá tự cập nhật ngay.</div>
         </div>
-        <label class="toggle-switch" title="Bật/tắt tính chi phí vé đi & về">
-          <input type="checkbox" data-mt-toggle="mainTransport" ${calc.enabled.mainTransport ? 'checked' : ''} />
-          <span class="toggle-slider"></span>
-        </label>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="mt-mini-pills">
+            ${Object.values(ORIGIN_CITIES)
+              .map(
+                (o) =>
+                  `<button type="button" class="mt-mini-pill ${state.originCity === o.id ? 'active' : ''}" data-mt-origin="${o.id}">📍 ${o.label}</button>`
+              )
+              .join('')}
+          </div>
+          <label class="toggle-switch" title="Bật/tắt tính chi phí vé đi & về">
+            <input type="checkbox" data-mt-toggle="mainTransport" ${calc.enabled.mainTransport ? 'checked' : ''} />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
       </div>
       <div class="mt-main-transport-grid" style="${calc.enabled.mainTransport ? '' : 'opacity:0.45;pointer-events:none;'}">
         <div class="mt-transport-col">
@@ -2963,7 +3008,12 @@ function renderTripBuilderBody() {
           </div>
           <div class="muted" style="font-size:0.83rem;">Tổng cả nhóm (${calc.people} người • ${calc.rooms} phòng): <strong>${formatFullVND(calc.grandTotal)}</strong> • Trung bình ~${formatVND(calc.perPerson / calc.totalDays)}/ngày</div>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" id="copyMultiTripBtn">📋 Sao chép trọn bộ kế hoạch & dự toán</button>
+        <div class="mt-action-strip">
+          <a class="btn btn-outline btn-xs" href="${multiMapsUrl}" target="_blank" rel="noopener noreferrer" id="mtOpenMapsRouteBtn">🗺️ Xem tuyến Google Maps ↗</a>
+          <button type="button" class="btn btn-outline btn-xs" id="shareMultiTripBtn">🔗 Chia sẻ link</button>
+          <button type="button" class="btn btn-outline btn-xs" id="printMultiTripPdfBtn">🖨️ In / Lưu PDF</button>
+          <button type="button" class="btn btn-primary btn-xs" id="copyMultiTripBtn">📋 Sao chép text</button>
+        </div>
       </div>
 
       <div class="mt-studio-grid">
@@ -3251,7 +3301,13 @@ function bindTripBuilderEvents(body, calc) {
     });
   });
 
-  // Outbound & Return transport selectors + custom override input
+  // Outbound & Return transport selectors + origin switcher + custom override input
+  body.querySelectorAll('[data-mt-origin]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setOriginCity(btn.dataset.mtOrigin, true);
+    });
+  });
+
   body.querySelectorAll('[data-mt-outbound]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.multiTrip.outboundMode = btn.dataset.mtOutbound;
@@ -3438,7 +3494,7 @@ function bindTripBuilderEvents(body, calc) {
       custom: s.custom ? { note: s.custom.note } : {}
     }));
 
-    const checkCalc = computeMultiTripPlan(state.multiTrip, DESTINATIONS, state.checkInDate);
+    const checkCalc = computeMultiTripPlan(state.multiTrip, DESTINATIONS, state.checkInDate, state.originCity);
     if (checkCalc && checkCalc.perPerson > checkCalc.targetPerPerson) {
       const fixedPerPerson = (checkCalc.categories.mainTransport + checkCalc.categories.interCity) / checkCalc.people;
       const flexPerPerson = Math.max(1, checkCalc.perPerson - fixedPerPerson);
@@ -3461,7 +3517,7 @@ function bindTripBuilderEvents(body, calc) {
     }
 
     saveMultiTrip();
-    const afterCalc = computeMultiTripPlan(state.multiTrip, DESTINATIONS, state.checkInDate);
+    const afterCalc = computeMultiTripPlan(state.multiTrip, DESTINATIONS, state.checkInDate, state.originCity);
     renderTripBuilderBody();
     const saved = Math.max(0, before - (afterCalc?.perPerson || before));
     showToast(`✨ Đã tối ưu hành trình đa điểm, tiết kiệm ~${formatVND(saved)}/người!`);
@@ -3618,6 +3674,50 @@ function bindTripBuilderEvents(body, calc) {
     });
   });
 
+  // Shareable Link (#trip=...)
+  body.querySelector('#shareMultiTripBtn')?.addEventListener('click', async () => {
+    if (!calc) return;
+    const encoded = encodeMultiTripShareHash(state.multiTrip, state.originCity, state.checkInDate);
+    const shareUrl = `${window.location.origin}${window.location.pathname}#trip=${encoded}`;
+    try {
+      window.history.replaceState(null, '', `#trip=${encoded}`);
+      await navigator.clipboard.writeText(shareUrl);
+      showToast('🔗 Đã sao chép link hành trình! Gửi bạn bè mở lên thấy y hệt.');
+    } catch {
+      window.location.hash = `trip=${encoded}`;
+      showToast('🔗 Đã tạo link chia sẻ trên thanh địa chỉ!');
+    }
+  });
+
+  // Print / Export PDF for Multi-Stop Trip
+  body.querySelector('#printMultiTripPdfBtn')?.addEventListener('click', () => {
+    if (!calc) return;
+    const originName = getOriginMeta(state.originCity).label;
+    const routeName = calc.stops.map((s) => `${s.dest.name} (${s.days}N)`).join(' → ');
+    triggerPrintSheet({
+      title: `Hành trình đa điểm: ${routeName}`,
+      meta: `Xuất phát từ: ${originName} • ${calc.totalDays}N${calc.totalNights}Đ (${state.checkInDate}) • ${calc.people} người • ${calc.rooms} phòng • Đi: ${calc.outboundOpt.icon} ${calc.outboundOpt.label} | Về: ${calc.returnOpt.icon} ${calc.returnOpt.label}`,
+      totalText: `${formatFullVND(calc.perPerson)} / người (Cả nhóm: ${formatFullVND(calc.grandTotal)})`,
+      budgetCells: MT_BUDGET_META.filter((c) => (calc.categories[c.key] || 0) > 0).map((c) => ({
+        label: `${c.icon} ${c.label}`,
+        value: `${formatVND((calc.categories[c.key] || 0) / calc.people)} / người`
+      })),
+      days: calc.combinedTimeline.map((entry) => {
+        if (entry.type === 'transfer') {
+          return {
+            isTransfer: true,
+            text: `${entry.leg.icon} NỐI CHẶNG ${entry.leg.from.name} → ${entry.leg.to.name}: ${entry.leg.mode} (${entry.leg.duration}) — ~${formatVND(entry.leg.costPerPerson)}/người`
+          };
+        }
+        return {
+          heading: `Ngày ${entry.globalDay} (${entry.dest.name}): ${entry.title}`,
+          route: entry.routeSummary,
+          slots: entry.timeline || []
+        };
+      })
+    });
+  });
+
   // Copy full customized plan
   body.querySelector('#copyMultiTripBtn')?.addEventListener('click', async () => {
     if (!calc) return;
@@ -3647,6 +3747,87 @@ function bindTripBuilderEvents(body, calc) {
       showToast('Đã tạo bảng hành trình đa điểm!');
     }
   });
+}
+
+// =========================================================
+// ORIGIN CITY SWITCHER, PRINT PDF & SHARE LINK LOADER
+// =========================================================
+function syncOriginUI() {
+  document.querySelectorAll('#globalOriginPills [data-origin-city]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.originCity === state.originCity);
+  });
+}
+
+function setOriginCity(newOriginId, fromBuilder = false) {
+  if (!ORIGIN_CITIES[newOriginId]) return;
+  state.originCity = newOriginId;
+  saveStorage('vivu_origin_city_v1', state.originCity);
+  state.multiTrip.outboundMode = null;
+  state.multiTrip.returnMode = null;
+  state.multiTrip.mainTransportOverride = null;
+  saveStorage('vivu_multi_trip_v1', state.multiTrip);
+  syncOriginUI();
+  renderPresetRoutes();
+  renderTripDock();
+  renderDestinations(false);
+  if (fromBuilder || document.getElementById('tripBuilderModal')?.classList.contains('is-open')) {
+    renderTripBuilderBody();
+  }
+  const meta = getOriginMeta(newOriginId);
+  showToast(`📍 Đã đổi điểm xuất phát sang ${meta.label} — giá vé & lịch trình đã cập nhật!`);
+}
+
+function triggerPrintSheet({ title, meta, totalText, budgetCells, days }) {
+  const root = document.getElementById('printSheetRoot');
+  if (!root) return;
+  root.innerHTML = `
+    <div class="print-header">
+      <h1>🧭 ViVu — ${title}</h1>
+      <div class="print-meta">${meta}</div>
+      <div style="font-weight:800;margin-top:6px;font-size:1rem;">💰 Tổng dự toán: ${totalText}</div>
+    </div>
+    <div class="print-budget-grid">
+      ${budgetCells.map((c) => `<div class="print-budget-cell"><div>${c.label}</div><strong>${c.value}</strong></div>`).join('')}
+    </div>
+    ${days
+      .map((d) => {
+        if (d.isTransfer) return `<div class="print-transfer"><strong>${d.text}</strong></div>`;
+        return `
+          <div class="print-day-block">
+            <h3>${d.heading}</h3>
+            ${d.route ? `<div style="font-size:0.78rem;color:#555;margin-bottom:6px;">🗺️ ${d.route}</div>` : ''}
+            ${d.slots
+              .map(
+                (s) =>
+                  `<div class="print-slot"><strong>[${s.time}] ${s.activity}</strong>${s.cost ? ` <em>(${s.cost})</em>` : ''}${s.detail ? `<br/><span>${s.detail}</span>` : ''}</div>`
+              )
+              .join('')}
+          </div>
+        `;
+      })
+      .join('')}
+    <div style="margin-top:16px;font-size:0.76rem;color:#666;border-top:1px solid #e5e7eb;padding-top:8px;">
+      Tạo bởi ViVu — https://vivu-goi-y-du-lich.netlify.app
+    </div>
+  `;
+  window.print();
+}
+
+function hydrateSharedTripFromHash() {
+  if (!window.location.hash.startsWith('#trip=')) return;
+  const decoded = decodeMultiTripShareHash(window.location.hash);
+  if (!decoded) return;
+  state.originCity = decoded.originId || state.originCity;
+  if (decoded.checkInDate) {
+    state.checkInDate = decoded.checkInDate;
+    saveStorage('vivu_checkin_date_v1', state.checkInDate);
+  }
+  state.multiTrip = decoded.trip;
+  saveStorage('vivu_origin_city_v1', state.originCity);
+  saveMultiTrip();
+  syncOriginUI();
+  openTripBuilderModal();
+  showToast('🔗 Đã mở hành trình đa điểm được chia sẻ!');
 }
 
 // =========================================================
@@ -3713,6 +3894,13 @@ function resetAllFilters() {
 }
 
 function initEvents() {
+  // Global Origin City Switcher
+  document.getElementById('globalOriginPills')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-origin-city]');
+    if (!btn) return;
+    setOriginCity(btn.dataset.originCity, false);
+  });
+
   document.querySelectorAll('.quiz-grid .chip-group').forEach((group) => {
     group.addEventListener('click', (e) => {
       const chip = e.target.closest('.chip');
@@ -3982,6 +4170,7 @@ function initEvents() {
 }
 
 // Boot
+syncOriginUI();
 updateBadges();
 syncGlobalBudgetUI();
 renderPresetRoutes();
@@ -3989,3 +4178,4 @@ renderTripDock();
 renderDestinations(true);
 renderCompareBar();
 initEvents();
+hydrateSharedTripFromHash();

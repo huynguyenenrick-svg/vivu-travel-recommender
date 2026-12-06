@@ -1,5 +1,7 @@
 // Smart Deep-Link Generator cho Booking.com, Agoda, TripAdvisor, Klook, Google Flights & Google Maps
 
+import { getOriginMeta } from './transportModes.js';
+
 const DEST_SEARCH_META = {
   'ha-giang': { query: 'Ha Giang, Vietnam', klook: 'Ha Giang', flightDest: 'Hanoi', mapsCity: 'Hà Giang' },
   'sa-pa': { query: 'Sapa, Vietnam', klook: 'Sapa', flightDest: 'Hanoi', mapsCity: 'Sa Pa, Lào Cai' },
@@ -68,8 +70,9 @@ export function getDestMeta(dest) {
   );
 }
 
-export function buildBookingPartners(dest, { checkIn, nights, people, rooms, transportMode = 'flight' }) {
+export function buildBookingPartners(dest, { checkIn, nights, people, rooms, transportMode = 'flight', originId = 'hcm' }) {
   const meta = getDestMeta(dest);
+  const origin = getOriginMeta(originId);
   const safeNights = Math.max(1, Number(nights) || 2);
   const safePeople = Math.max(1, Number(people) || 2);
   const safeRooms = Math.max(1, Number(rooms) || 1);
@@ -79,16 +82,16 @@ export function buildBookingPartners(dest, { checkIn, nights, people, rooms, tra
   const encCity = encodeURIComponent(meta.query);
   const encKlook = encodeURIComponent(meta.klook);
 
-  // Dynamic 5th partner adapts smartly to the user's chosen transport mode!
+  // Dynamic 5th partner adapts smartly to the user's chosen transport mode & origin city!
   let transportPartner = {
     id: 'flights',
     name: 'Google Flights',
     category: 'So sánh giá vé máy bay',
-    badge: 'Biểu đồ giá rẻ theo ngày',
+    badge: `Từ ${origin.label}`,
     color: '#1a73e8',
     icon: '✈️',
-    desc: `Tra cứu lịch bay và so sánh giá vé từ Việt Nam đến ${meta.flightDest}`,
-    url: `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${meta.flightDest} from Vietnam on ${checkInDate}`)}`
+    desc: `Tra cứu lịch bay và so sánh giá vé từ ${origin.label} đến ${meta.flightDest}`,
+    url: `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${meta.flightDest} from ${origin.flightName} on ${checkInDate}`)}`
   };
 
   if (transportMode === 'bus') {
@@ -121,8 +124,8 @@ export function buildBookingPartners(dest, { checkIn, nights, people, rooms, tra
       badge: 'Ước tính giờ chạy & trạm dừng',
       color: '#059669',
       icon: transportMode === 'car' ? '🚗' : '🏍️',
-      desc: `Mở lộ trình lái xe trực tiếp tới ${dest.name} trên Google Maps`,
-      url: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(meta.mapsCity)}&travelmode=driving`
+      desc: `Mở lộ trình lái xe trực tiếp từ ${origin.label} tới ${dest.name} trên Google Maps`,
+      url: `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin.mapsName)}&destination=${encodeURIComponent(meta.mapsCity)}&travelmode=driving`
     };
   } else if (transportMode === 'ferry') {
     transportPartner = {
@@ -203,4 +206,21 @@ export function buildKlookTicketUrl(ticketName, dest) {
   const meta = getDestMeta(dest);
   const shortName = String(ticketName).split('(')[0].trim();
   return `https://www.klook.com/vi/search/result/?query=${encodeURIComponent(`${shortName} ${meta.klook}`)}`;
+}
+
+// Tạo link bản đồ Google Maps nối toàn bộ cung đường đa điểm (Stop 1 -> Stop 2 -> ... -> Stop N)
+export function buildMultiStopMapsUrl(stops = [], originId = 'hcm', includeOrigin = false) {
+  const places = stops.map((st) => getDestMeta(st.dest || st).mapsCity).filter(Boolean);
+  if (places.length === 0) return 'https://www.google.com/maps';
+  const origin = getOriginMeta(originId);
+  const allPoints = includeOrigin ? [origin.mapsName, ...places] : places;
+
+  if (allPoints.length === 1) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(allPoints[0])}`;
+  }
+  const start = encodeURIComponent(allPoints[0]);
+  const end = encodeURIComponent(allPoints[allPoints.length - 1]);
+  const mid = allPoints.slice(1, -1).map((p) => encodeURIComponent(p)).join('|');
+  const wpParam = mid ? `&waypoints=${mid}` : '';
+  return `https://www.google.com/maps/dir/?api=1&origin=${start}&destination=${end}${wpParam}&travelmode=driving`;
 }
