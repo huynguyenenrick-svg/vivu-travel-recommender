@@ -164,3 +164,221 @@ export function computeTransportGroupCost(option, unitCost, people) {
   }
   return { total: unitCost * safePeople, count: safePeople, hint: `Khứ hồi × ${safePeople} người` };
 }
+
+// =========================================================
+// DYNAMIC ITINERARY ADAPTER — ĐỒNG BỘ LỊCH TRÌNH THEO PHƯƠNG TIỆN
+// =========================================================
+const ARRIVAL_TRIGGER_RE =
+  /đáp sân bay|hạ cánh|di chuyển cao tốc|di chuyển từ hà nội|di chuyển hà nội|khởi hành cao tốc|limousine|xe giường nằm|xe cabin|nhận xe máy/i;
+const DEPARTURE_TRIGGER_RE =
+  /ra sân bay|sân bay.*bay về|lên xe limousine|lên xe cabin|xe giường nằm.*về|về lại hà nội|về lại tp\.hcm|tàu cao tốc về lại|hoặc bến xe limousine|trước khi lên xe/i;
+
+function extractSuffixAfterArrival(activity) {
+  // Giữ lại phần ăn uống / tham quan đi kèm trong slot đầu tiên (sau dấu & hoặc dấu phẩy cuối)
+  if (!activity) return '';
+  if (activity.includes('&')) {
+    const parts = activity.split('&');
+    const kept = parts.slice(1).join('&').trim();
+    if (kept && !/sân bay|hạ cánh|limousine/i.test(kept)) return kept;
+  }
+  const match = activity.match(/(ăn sáng[^,]*|ăn trưa[^,]*|dừng check-in[^,]*|tham quan[^,]*|ghé [^,]*)/i);
+  return match ? match[1].trim() : '';
+}
+
+function extractPrefixBeforeDeparture(activity) {
+  // Giữ lại phần mua quà / ăn uống / tham quan trước khi ra xe/sân bay
+  if (!activity) return '';
+  if (/^(tắm gội|ghé thác|mua )/i.test(activity)) {
+    return activity.replace(/\s*&\s*(ra sân bay|lên xe|di chuyển ra).*$/i, '').trim();
+  }
+  if (activity.includes('&')) {
+    const first = activity.split('&')[0].trim();
+    if (first && !/trả phòng|nhận hành lý|ra sân bay|lên xe|di chuyển ra/i.test(first)) {
+      return first;
+    }
+  }
+  return '';
+}
+
+function buildArrivalCopy(dest, opt, prevLeg = null) {
+  if (prevLeg) {
+    const mode = prevLeg.modeId || 'bus';
+    const labelMap = {
+      motorbike: `Phượt xe máy từ ${prevLeg.from.name} tới ${dest.name}`,
+      car: `Lái ô tô từ ${prevLeg.from.name} tới ${dest.name}`,
+      train: `Tới ${dest.name} bằng tàu hỏa từ ${prevLeg.from.name}`,
+      bus: `Đi ${prevLeg.mode} từ ${prevLeg.from.name} tới ${dest.name}`,
+      ferry: `Đi tàu cao tốc nối chặng tới ${dest.name}`,
+      flight: `Bay nối chặng từ ${prevLeg.from.name} tới ${dest.name}`
+    };
+    return {
+      prefix: `${prevLeg.icon} ${labelMap[mode] || `Di chuyển từ ${prevLeg.from.name} tới ${dest.name}`}`,
+      detail: `${prevLeg.mode} (${prevLeg.duration}). ${prevLeg.note}. Về khách sạn gửi hành lý / nhận phòng rồi bắt đầu khám phá ${dest.name}.`,
+      cost: `~${Math.round(prevLeg.costPerPerson / 1000).toLocaleString('vi-VN')}k/người (chặng nối)`
+    };
+  }
+
+  const mode = opt.mode === 'flight-saver' ? 'flight' : opt.mode;
+  const durationText = opt.duration ? ` (${opt.duration})` : '';
+  const map = {
+    motorbike: {
+      prefix: `🏍️ Phượt xe máy tới ${dest.name}`,
+      detail: `Chạy xe máy cá nhân tới ${dest.name}${durationText}. ${opt.note}. Tới nơi gửi đồ/nhận phòng nghỉ ngơi — lợi thế cực lớn là bạn đã có sẵn xe máy để chủ động vi vu mọi ngóc ngách, không tốn tiền thuê xe!`
+    },
+    car: {
+      prefix: `🚗 Lái ô tô cá nhân tới ${dest.name}`,
+      detail: `Chủ động lái ô tô tới ${dest.name}${durationText}. ${opt.note}. Tới trung tâm gửi xe tại khách sạn/bãi đỗ, nhận phòng nghỉ ngơi và bắt đầu lịch trình.`
+    },
+    train: {
+      prefix: `🚂 Tới ga tàu hỏa ${dest.name}`,
+      detail: `Xuống tàu hỏa${durationText}. ${opt.note}. Bắt taxi/Grab hoặc thuê xe máy ngay gần ga về khách sạn gửi hành lý rồi khởi hành tham quan.`
+    },
+    bus: {
+      prefix: `🚌 Tới ${dest.name} bằng ${opt.label}`,
+      detail: `Di chuyển bằng xe khách / Limousine${durationText}. ${opt.note}. Xe trả tại trung tâm hoặc tận khách sạn để bạn gửi đồ và bắt đầu khám phá.`
+    },
+    ferry: {
+      prefix: `⛴️ Tới ${dest.name} bằng tàu cao tốc biển`,
+      detail: `Cập cảng tàu cao tốc${durationText}. ${opt.note}. Di chuyển từ bến cảng về trung tâm nhận phòng, gửi hành lý và ăn nhẹ nạp năng lượng.`
+    },
+    flight: {
+      prefix: `✈️ Bay tới ${dest.name}`,
+      detail: `Di chuyển đường hàng không${durationText}. ${opt.note}. Làm thủ tục nhận hành lý và di chuyển về trung tâm nhận phòng / gửi đồ.`
+    }
+  };
+  return map[mode] || map.bus;
+}
+
+function buildDepartureCopy(dest, opt, nextLeg = null) {
+  if (nextLeg) {
+    return {
+      prefix: `Trả phòng & Khởi hành sang ${nextLeg.to.name} (${nextLeg.icon} ${nextLeg.mode})`,
+      detail: `Thu dọn hành lý, trả phòng tại ${dest.name} và nối chặng sang ${nextLeg.to.name} (${nextLeg.duration}). ${nextLeg.note}.`
+    };
+  }
+
+  const mode = opt.mode === 'flight-saver' ? 'flight' : opt.mode;
+  const durationText = opt.duration ? ` (${opt.duration})` : '';
+  const map = {
+    motorbike: {
+      prefix: `🏍️ Trả phòng & Chạy xe máy về nhà`,
+      detail: `Kiểm tra kỹ phanh, lốp, đổ đầy bình xăng và chằng gọn hành lý trước khi lên đường chạy xe máy về${durationText}. Nên xuất phát sớm để tránh chạy đèo/đường tối. ${opt.note}.`
+    },
+    car: {
+      prefix: `🚗 Trả phòng & Lái ô tô cá nhân về nhà`,
+      detail: `Chất hành lý, đặc sản lên cốp xe và lái ô tô về${durationText}. ${opt.note}. Có thể dừng nghỉ uống cà phê giữa chặng thoải mái.`
+    },
+    train: {
+      prefix: `🚂 Trả phòng & Ra ga lên tàu hỏa về lại`,
+      detail: `Di chuyển ra ga trước giờ tàu chạy 30–40 phút${durationText}. ${opt.note}. Nghỉ ngơi ngắm cảnh trên tàu kết thúc chuyến đi.`
+    },
+    bus: {
+      prefix: `🚌 Trả phòng & Lên ${opt.label} về lại`,
+      detail: `Xe đón tại điểm hẹn / khách sạn trung tâm${durationText}. ${opt.note}. Ngủ một giấc êm ái kết thúc chuyến đi trọn vẹn.`
+    },
+    ferry: {
+      prefix: `⛴️ Trả phòng & Ra bến tàu cao tốc về đất liền`,
+      detail: `Có mặt tại bến tàu trước giờ khởi hành 30–45 phút${durationText}. ${opt.note}. Kết thúc hành trình biển đảo trọn vẹn.`
+    },
+    flight: {
+      prefix: `✈️ Trả phòng & Ra sân bay làm thủ tục bay về`,
+      detail: `Di chuyển ra sân bay trước giờ bay 90–120 phút${durationText}. ${opt.note}. Kết thúc chuyến đi trọn vẹn.`
+    }
+  };
+  return map[mode] || map.bus;
+}
+
+function softenLocalRentalText(detail, mode) {
+  if (!detail) return detail;
+  if (mode === 'motorbike') {
+    return detail
+      .replace(/Thuê xe máy\/taxi/gi, 'Chạy xe máy của bạn')
+      .replace(/Thuê xe máy/gi, 'Chạy xe máy của bạn')
+      .replace(/thuê xe máy/g, 'chạy xe máy của bạn');
+  }
+  if (mode === 'car') {
+    return detail
+      .replace(/Thuê xe máy\/taxi/gi, 'Lái ô tô cá nhân')
+      .replace(/Thuê xe máy/gi, 'Lái ô tô cá nhân');
+  }
+  return detail;
+}
+
+export function adaptDayTimelineForTransport(dest, dayObj, {
+  isFirstDayOfStop = false,
+  isLastDayOfStop = false,
+  arrivalOpt = null,
+  returnOpt = null,
+  prevLeg = null,
+  nextLeg = null
+} = {}) {
+  const effectiveArrivalOpt = arrivalOpt || getDefaultTransportOption(dest);
+  const effectiveReturnOpt = returnOpt || effectiveArrivalOpt;
+  const activeMode = prevLeg ? prevLeg.modeId : (effectiveArrivalOpt.mode === 'flight-saver' ? 'flight' : effectiveArrivalOpt.mode);
+  const slots = dayObj.timeline || [];
+
+  return slots.map((slot, idx) => {
+    const isFirstSlot = isFirstDayOfStop && idx === 0;
+    const isLastSlot = isLastDayOfStop && idx === slots.length - 1;
+    const combinedText = `${slot.activity || ''} ${slot.detail || ''}`;
+
+    // 1. Adapt Arrival Slot (Day 1 Slot 0)
+    if (isFirstSlot && (prevLeg || ARRIVAL_TRIGGER_RE.test(combinedText))) {
+      const arrival = buildArrivalCopy(dest, effectiveArrivalOpt, prevLeg);
+      const keptSuffix = extractSuffixAfterArrival(slot.activity);
+      const newActivity = keptSuffix ? `${arrival.prefix} & ${keptSuffix}` : arrival.prefix;
+
+      // Also preserve concrete eatery/spot detail if the original slot had a specific food/place tip
+      let newDetail = arrival.detail;
+      if (keptSuffix && slot.detail && !/limousine|sân bay|hạ cánh|cao tốc|nhận xe máy/i.test(slot.detail)) {
+        newDetail = `${arrival.detail} ${slot.detail}`;
+      }
+      return {
+        ...slot,
+        activity: newActivity,
+        detail: softenLocalRentalText(newDetail, activeMode),
+        cost: arrival.cost || slot.cost,
+        _transportAdapted: true
+      };
+    }
+
+    // 2. Adapt Departure Slot (Last Day, Last Slot)
+    if (isLastSlot && (nextLeg || DEPARTURE_TRIGGER_RE.test(combinedText))) {
+      const dep = buildDepartureCopy(dest, effectiveReturnOpt, nextLeg);
+      const keptPrefix = extractPrefixBeforeDeparture(slot.activity);
+      const cleanDep = dep.prefix.replace(/Trả phòng\s*&\s*/i, '');
+      const newActivity = keptPrefix ? `${keptPrefix} → ${cleanDep}` : dep.prefix;
+      return {
+        ...slot,
+        activity: newActivity,
+        detail: dep.detail,
+        _transportAdapted: true
+      };
+    }
+
+    // 3. Soften any stray "limousine / thuê xe máy" text in other slots when user rides own motorbike/car
+    let adaptedDetail = softenLocalRentalText(slot.detail, activeMode);
+    if (isLastDayOfStop && !isLastSlot && /lên xe limousine|lên xe cabin|ra sân bay/i.test(adaptedDetail)) {
+      const dep = buildDepartureCopy(dest, effectiveReturnOpt, nextLeg);
+      adaptedDetail = adaptedDetail.replace(/trước khi (lên xe limousine|lên xe giường nằm|lên xe cabin|ra sân bay)[^.]*\./i, `trước khi ${dep.prefix.replace(/^[^\s]+\s/, '').toLowerCase()}.`);
+    }
+
+    return {
+      ...slot,
+      detail: adaptedDetail
+    };
+  });
+}
+
+export function adaptDestinationItinerary(dest, transportOpt) {
+  const days = dest.itinerary || [];
+  return days.map((dayObj, dIdx) => ({
+    ...dayObj,
+    timeline: adaptDayTimelineForTransport(dest, dayObj, {
+      isFirstDayOfStop: dIdx === 0,
+      isLastDayOfStop: dIdx === days.length - 1,
+      arrivalOpt: transportOpt,
+      returnOpt: transportOpt
+    })
+  }));
+}

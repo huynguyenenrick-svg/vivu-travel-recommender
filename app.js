@@ -22,7 +22,8 @@ import {
   TRANSPORT_MODE_META,
   getTransportOptions,
   getDefaultTransportOption,
-  computeTransportGroupCost
+  computeTransportGroupCost,
+  adaptDestinationItinerary
 } from './utils/transportModes.js';
 import {
   PRESET_MULTI_TRIPS,
@@ -670,10 +671,10 @@ function openDetailModal(destId, jumpSection = null) {
   const isComp = state.compare.includes(dest.id);
 
   const transportOptions = getTransportOptions(dest);
-  // If user is currently filtering by a transport mode and hasn't customized this destination yet, preselect that mode
-  if (state.transportMode !== 'all' && !isPlanCustomized(dest)) {
+  // If user is currently filtering by a specific transport mode on the home page, sync modal to that mode immediately
+  if (state.transportMode !== 'all') {
     const matchedOpt = transportOptions.find((o) => o.mode === state.transportMode);
-    if (matchedOpt) {
+    if (matchedOpt && plan.transportMode !== matchedOpt.mode) {
       plan.transportMode = matchedOpt.mode;
       plan.units.flightPerPerson = matchedOpt.costVND;
     }
@@ -750,41 +751,22 @@ function openDetailModal(destId, jumpSection = null) {
           </div>
         </div>
 
-        <div class="itinerary-list" id="itineraryContainer">
-          ${(dest.itinerary || [])
-            .map(
-              (dayObj) => `
-            <div class="day-card" data-day-card="${dayObj.day}">
-              <div class="day-header">
-                <div class="day-header-left">
-                  <span class="day-badge">Ngày ${dayObj.day}</span>
-                  <span class="day-title">${dayObj.title}</span>
-                </div>
-                ${dayObj.routeSummary ? `<span class="route-pill">🗺️ ${dayObj.routeSummary}</span>` : ''}
-              </div>
-              <div class="hourly-timeline">
-                ${(dayObj.timeline || [])
-                  .map(
-                    (slot) => `
-                  <div class="timeline-slot">
-                    <div class="slot-top-row">
-                      <div class="slot-time-title">
-                        <span class="time-chip">🕒 ${slot.time}</span>
-                        <span class="slot-activity">${slot.activity}</span>
-                      </div>
-                      ${slot.cost ? `<span class="slot-cost-tag">💵 ${slot.cost}</span>` : ''}
-                    </div>
-                    <div class="slot-detail">${slot.detail}</div>
-                  </div>
-                `
-                  )
-                  .join('')}
-              </div>
-            </div>
-          `
-            )
-            .join('')}
+        <div class="itinerary-transport-bar" id="itineraryTransportBar">
+          <span class="itb-label">🧭 Lịch trình đang đồng bộ theo phương tiện:</span>
+          <div class="mt-mini-pills" id="itineraryTransportPills">
+            ${transportOptions
+              .map(
+                (opt) => `
+              <button type="button" class="mt-mini-pill ${activeTransportOpt.mode === opt.mode ? 'active' : ''}" data-it-tmode="${opt.mode}">
+                ${opt.icon} ${opt.label}
+              </button>
+            `
+              )
+              .join('')}
+          </div>
         </div>
+
+        <div class="itinerary-list" id="itineraryContainer"></div>
       </div>
 
       <!-- =====================================
@@ -842,7 +824,10 @@ function openDetailModal(destId, jumpSection = null) {
 
         <div class="guide-cards-grid">
           <div class="guide-info-card">
-            <h4>✈️ Cách đến & Từ sân bay về trung tâm</h4>
+            <h4 id="guideArrivalTitle">${activeTransportOpt.icon} Cách đến (${activeTransportOpt.label})</h4>
+            <div id="guideSelectedTransportBox" style="background:var(--primary-soft);color:var(--primary);padding:8px 10px;border-radius:8px;font-size:0.8rem;font-weight:600;margin-bottom:8px;">
+              <strong>Đang chọn: ${activeTransportOpt.icon} ${activeTransportOpt.label}</strong> (${activeTransportOpt.duration}) — ${activeTransportOpt.note}
+            </div>
             <p>${guide.airportAndArrival || ''}</p>
           </div>
           <div class="guide-info-card">
@@ -1566,6 +1551,60 @@ function openDetailModal(destId, jumpSection = null) {
       .join('');
   }
 
+  let activeDayFilter = 'all';
+
+  function renderDetailItinerary() {
+    const container = document.getElementById('itineraryContainer');
+    if (!container) return;
+    const curOpt = getSelectedTransportOption(dest, plan);
+    const adaptedDays = adaptDestinationItinerary(dest, curOpt);
+
+    body.querySelectorAll('#itineraryTransportPills [data-it-tmode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.itTmode === curOpt.mode);
+    });
+
+    const guideTitle = document.getElementById('guideArrivalTitle');
+    const guideBox = document.getElementById('guideSelectedTransportBox');
+    if (guideTitle) guideTitle.textContent = `${curOpt.icon} Cách đến (${curOpt.label})`;
+    if (guideBox) {
+      guideBox.innerHTML = `<strong>Đang chọn: ${curOpt.icon} ${curOpt.label}</strong> (${curOpt.duration}) — ${curOpt.note}`;
+    }
+
+    container.innerHTML = adaptedDays
+      .map(
+        (dayObj) => `
+      <div class="day-card ${activeDayFilter !== 'all' && String(dayObj.day) !== activeDayFilter ? 'hidden' : ''}" data-day-card="${dayObj.day}">
+        <div class="day-header">
+          <div class="day-header-left">
+            <span class="day-badge">Ngày ${dayObj.day}</span>
+            <span class="day-title">${dayObj.title}</span>
+          </div>
+          ${dayObj.routeSummary ? `<span class="route-pill">🗺️ ${dayObj.routeSummary}</span>` : ''}
+        </div>
+        <div class="hourly-timeline">
+          ${(dayObj.timeline || [])
+            .map(
+              (slot) => `
+            <div class="timeline-slot">
+              <div class="slot-top-row">
+                <div class="slot-time-title">
+                  <span class="time-chip">🕒 ${slot.time}</span>
+                  <span class="slot-activity">${slot.activity}${slot._transportAdapted ? ` <span class="stop-custom-badge">${curOpt.icon} Theo ${curOpt.label}</span>` : ''}</span>
+                </div>
+                ${slot.cost ? `<span class="slot-cost-tag">💵 ${slot.cost}</span>` : ''}
+              </div>
+              <div class="slot-detail">${slot.detail}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `
+      )
+      .join('');
+  }
+
   let hoveredCatKey = null;
 
   function syncStudioUI(save = false) {
@@ -1574,6 +1613,7 @@ function openDetailModal(destId, jumpSection = null) {
     }
 
     const calc = computePlanBreakdown(dest, plan);
+    renderDetailItinerary();
 
     body.querySelectorAll('#tierSelector .tier-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tier === plan.tier);
@@ -1707,19 +1747,38 @@ function openDetailModal(destId, jumpSection = null) {
   document.getElementById('dayFilterPills')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-day-filter]');
     if (!btn) return;
-    const filterVal = btn.dataset.dayFilter;
+    activeDayFilter = btn.dataset.dayFilter;
     body.querySelectorAll('#dayFilterPills .day-pill-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     body.querySelectorAll('[data-day-card]').forEach((card) => {
-      card.classList.toggle('hidden', filterVal !== 'all' && card.dataset.dayCard !== filterVal);
+      card.classList.toggle('hidden', activeDayFilter !== 'all' && card.dataset.dayCard !== activeDayFilter);
     });
   });
 
-  // Copy Full Hourly Itinerary
+  // Quick Transport Switcher right inside Itinerary -> stays synced with Cost Studio & Booking Hub!
+  document.getElementById('itineraryTransportPills')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-it-tmode]');
+    if (!btn) return;
+    const picked = transportOptions.find((o) => o.mode === btn.dataset.itTmode);
+    if (!picked) return;
+    plan.transportMode = picked.mode;
+    plan.units.flightPerPerson = picked.costVND;
+    plan.enabled.flight = true;
+    const fToggle = body.querySelector('[data-cat-toggle="flight"]');
+    if (fToggle) fToggle.checked = true;
+    plan.tier = 'custom';
+    refreshInputsFromUnits();
+    syncStudioUI(true);
+    showToast(`${picked.icon} Đã đồng bộ lịch trình & chi phí theo ${picked.label}!`);
+  });
+
+  // Copy Full Hourly Itinerary (synced with selected transport mode!)
   document.getElementById('copyItineraryBtn')?.addEventListener('click', async () => {
+    const curOpt = getSelectedTransportOption(dest, plan);
+    const adaptedDays = adaptDestinationItinerary(dest, curOpt);
     const lines = [
-      `🗺️ LỊCH TRÌNH CHI TIẾT: ${dest.name.toUpperCase()} (${dest.country})`,
-      ...(dest.itinerary || []).flatMap((d) => [
+      `🗺️ LỊCH TRÌNH CHI TIẾT: ${dest.name.toUpperCase()} (${dest.country}) — ${curOpt.icon} ${curOpt.label}`,
+      ...adaptedDays.flatMap((d) => [
         `\n=== NGÀY ${d.day}: ${d.title} ===`,
         d.routeSummary ? `Tuyến đường: ${d.routeSummary}` : '',
         ...(d.timeline || []).map(
@@ -1730,7 +1789,7 @@ function openDetailModal(destId, jumpSection = null) {
 
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
-      showToast('📋 Đã sao chép trọn bộ lịch trình từng giờ!');
+      showToast(`📋 Đã sao chép lịch trình (${curOpt.label})!`);
     } catch {
       showToast('Đã tạo lịch trình!');
     }

@@ -3,7 +3,12 @@
 // mục tiêu ngân sách + tự tối ưu + dự phòng + khoản chi riêng, và chỉnh sửa lịch trình từng ngày.
 
 import { addDaysToISO } from './bookingLinks.js';
-import { getTransportOptions, getDefaultTransportOption, computeTransportGroupCost } from './transportModes.js';
+import {
+  getTransportOptions,
+  getDefaultTransportOption,
+  computeTransportGroupCost,
+  adaptDayTimelineForTransport
+} from './transportModes.js';
 
 export const PRESET_MULTI_TRIPS = [
   {
@@ -395,6 +400,7 @@ export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate) {
       to: toDest,
       options,
       selectedOptionId: selectedOpt.id,
+      modeId: selectedOpt.modeId || selectedOpt.id,
       icon: selectedOpt.icon,
       mode: selectedOpt.mode,
       duration: selectedOpt.duration,
@@ -507,35 +513,42 @@ export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate) {
       const removedSet = new Set(dayEdit.removedIdx || []);
       const templateDay = srcDays[d];
 
-      const baseSlots = templateDay
-        ? (templateDay.timeline || []).map((slot, sIdx) => ({ ...slot, _srcIdx: sIdx, _isCustom: false }))
-        : [
-            {
-              time: '08:30 – 11:30',
-              activity: `Tự do khám phá thêm điểm yêu thích ở ${dest.name}`,
-              detail: 'Tận hưởng nhịp sống địa phương, ghé quán cà phê đẹp hoặc tham gia hoạt động ngoài trời tùy chọn.',
-              cost: '~150.000 đ/người',
-              _srcIdx: 0,
-              _isCustom: false
-            },
-            {
-              time: '12:00 – 14:00',
-              activity: 'Thưởng thức thêm món đặc sản chưa kịp thử',
-              detail: `Ghé thêm 1–2 quán trong danh sách ẩm thực nổi tiếng của ${dest.name}.`,
-              cost: '~150.000 đ/người',
-              _srcIdx: 1,
-              _isCustom: false
-            },
-            {
-              time: '15:00 – 19:00',
-              activity: 'Mua quà lưu niệm & chuẩn bị cho chặng tiếp theo',
-              detail: 'Nghỉ ngơi thư giãn, đóng gói hành lý gọn gàng.',
-              cost: 'Tùy chọn',
-              _srcIdx: 2,
-              _isCustom: false
-            }
-          ];
+      const baseDayObj = templateDay || {
+        day: d + 1,
+        title: `Khám phá tự do & Trải nghiệm sâu tại ${dest.name}`,
+        routeSummary: `Nghỉ dưỡng • Cà phê • Mua đặc sản ${dest.name}`,
+        timeline: [
+          {
+            time: '08:30 – 11:30',
+            activity: `Tự do khám phá thêm điểm yêu thích ở ${dest.name}`,
+            detail: 'Tận hưởng nhịp sống địa phương, ghé quán cà phê đẹp hoặc tham gia hoạt động ngoài trời tùy chọn.',
+            cost: '~150.000 đ/người'
+          },
+          {
+            time: '12:00 – 14:00',
+            activity: 'Thưởng thức thêm món đặc sản chưa kịp thử',
+            detail: `Ghé thêm 1–2 quán trong danh sách ẩm thực nổi tiếng của ${dest.name}.`,
+            cost: '~150.000 đ/người'
+          },
+          {
+            time: '15:00 – 19:00',
+            activity: 'Mua quà lưu niệm & chuẩn bị cho chặng tiếp theo',
+            detail: 'Nghỉ ngơi thư giãn, đóng gói hành lý gọn gàng.',
+            cost: 'Tùy chọn'
+          }
+        ]
+      };
 
+      const adaptedSlots = adaptDayTimelineForTransport(dest, baseDayObj, {
+        isFirstDayOfStop: d === 0,
+        isLastDayOfStop: d === days - 1,
+        arrivalOpt: idx === 0 ? outboundOpt : null,
+        prevLeg: idx > 0 ? legs[idx - 1] : null,
+        returnOpt: isLast ? returnOpt : null,
+        nextLeg: !isLast ? legs[idx] : null
+      });
+
+      const baseSlots = adaptedSlots.map((slot, sIdx) => ({ ...slot, _srcIdx: sIdx, _isCustom: false }));
       const visibleBase = baseSlots.filter((s) => !removedSet.has(s._srcIdx));
       const customAdded = (dayEdit.addedSlots || []).map((s) => ({ ...s, _isCustom: true }));
 
@@ -544,8 +557,8 @@ export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate) {
         dayKey,
         globalDay: dayCounter,
         dest,
-        title: templateDay ? templateDay.title : `Khám phá tự do & Trải nghiệm sâu tại ${dest.name}`,
-        routeSummary: templateDay ? templateDay.routeSummary : `Nghỉ dưỡng • Cà phê • Mua đặc sản ${dest.name}`,
+        title: baseDayObj.title,
+        routeSummary: baseDayObj.routeSummary,
         timeline: [...visibleBase, ...customAdded],
         hasEdits: removedSet.size > 0 || customAdded.length > 0
       });
