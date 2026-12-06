@@ -17,7 +17,9 @@ import {
 import {
   OUTFIT_AUDIENCES,
   OUTFIT_VIBES,
-  getOutfitRecommendation
+  WEATHER_MODES,
+  getOutfitRecommendation,
+  evaluateColorMix
 } from './utils/outfitStylist.js';
 import {
   ORIGIN_CITIES,
@@ -124,6 +126,14 @@ function formatNumberInput(amount) {
 function parseVNDString(str) {
   const digits = String(str).replace(/[^\d]/g, '');
   return digits ? Number(digits) : 0;
+}
+
+function stripVietnameseAccents(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase();
 }
 
 function formatBestMonthsText(months = []) {
@@ -409,24 +419,25 @@ function getFilteredDestinations() {
     if (state.maxBudget < MAX_SLIDER_BUDGET && dest.estPerPerson > state.maxBudget) return false;
 
     if (q) {
+      const qNorm = stripVietnameseAccents(q);
       const highlightsText = (dest.highlightsDetailed || []).map((h) => `${h.name} ${h.area} ${h.desc}`).join(' ');
       const foodsText = (dest.signatureFoods || []).map((f) => `${f.dish} ${f.places}`).join(' ');
       const stayText = (dest.practicalGuide?.stayAreas || []).map((a) => a.area).join(' ');
-      const haystack = [
-        dest.name,
-        dest.country,
-        dest.subRegion,
-        dest.tagline,
-        dest.description,
-        dest.visaNote,
-        highlightsText,
-        foodsText,
-        stayText,
-        ...(dest.styles || []).map((s) => STYLE_LABELS[s]?.label || s)
-      ]
-        .join(' ')
-        .toLowerCase();
-      if (!haystack.includes(q)) return false;
+      const haystack = stripVietnameseAccents(
+        [
+          dest.name,
+          dest.country,
+          dest.subRegion,
+          dest.tagline,
+          dest.description,
+          dest.visaNote,
+          highlightsText,
+          foodsText,
+          stayText,
+          ...(dest.styles || []).map((s) => STYLE_LABELS[s]?.label || s)
+        ].join(' ')
+      );
+      if (!haystack.includes(qNorm)) return false;
     }
 
     return true;
@@ -1329,6 +1340,9 @@ function openDetailModal(destId, jumpSection = null) {
   // =========================================================
   let currentAudience = state.outfitPrefs?.audience || 'female';
   let currentVibe = state.outfitPrefs?.vibe || null;
+  let currentWeatherMode = 'auto';
+  let activeMixSlot = 'top';
+  let customColorMix = { top: null, bottom: null, accent: null };
 
   function renderPackingChecklist() {
     const box = document.getElementById('packingChecklistBox');
@@ -1354,8 +1368,22 @@ function openDetailModal(destId, jumpSection = null) {
   function renderOutfitStudio() {
     const root = document.getElementById('outfitStudioRoot');
     if (!root) return;
-    const rec = getOutfitRecommendation(dest, currentAudience, currentVibe);
+    const curOpt = getSelectedTransportOption(dest, plan);
+    const rec = getOutfitRecommendation(dest, currentAudience, currentVibe, {
+      weatherMode: currentWeatherMode,
+      checkInDate: state.checkInDate,
+      days: plan.days,
+      transportMode: curOpt.mode
+    });
     currentVibe = rec.activeVibe;
+
+    const sw = rec.palette.swatches;
+    const topSw = customColorMix.top || sw[0];
+    const bottomSw = customColorMix.bottom || sw[1] || sw[0];
+    const accentSw = customColorMix.accent || sw[2] || sw[0];
+    const mixScore = evaluateColorMix(topSw.hex, bottomSw.hex, accentSw.hex, rec.palette);
+    const isFemale = rec.audience === 'female';
+    const isCouple = rec.audience === 'couple';
 
     root.innerHTML = `
       <div class="outfit-controls-row">
@@ -1369,11 +1397,19 @@ function openDetailModal(destId, jumpSection = null) {
           </div>
         </div>
         <div class="muted" style="font-size:0.8rem;">
-          🌡️ <strong>Nguyên tắc thời tiết:</strong> ${rec.formula.layerNote}
+          🌡️ <strong>Nguyên tắc layer:</strong> ${rec.formula.layerNote}
         </div>
       </div>
 
-      <strong style="font-size:0.86rem;display:block;margin-bottom:8px;">2. Chọn gu ăn mặc của bạn:</strong>
+      <div class="outfit-weather-strip" id="outfitWeatherStrip">
+        <strong style="font-size:0.82rem;margin-right:4px;">2. Thời tiết chuyến đi:</strong>
+        ${WEATHER_MODES.map(
+          (w) =>
+            `<button type="button" class="mt-mini-pill ${currentWeatherMode === w.id ? 'active' : ''}" data-outfit-weather="${w.id}">${w.icon} ${w.label}</button>`
+        ).join('')}
+      </div>
+
+      <strong style="font-size:0.86rem;display:block;margin-bottom:8px;">3. Chọn gu ăn mặc của bạn:</strong>
       <div class="vibe-grid" id="outfitVibeGrid">
         ${OUTFIT_VIBES.map((v) => {
           const isBest = rec.recommendedVibes.includes(v.id);
@@ -1387,39 +1423,80 @@ function openDetailModal(destId, jumpSection = null) {
         }).join('')}
       </div>
 
-      <div class="palette-card">
-        <div class="palette-top">
-          <strong>🎨 Bảng màu ăn ảnh chuẩn khung cảnh ${dest.name}</strong>
-          <span class="muted">Bối cảnh: ${rec.palette.backdrop}</span>
-        </div>
-        <div class="swatch-strip">
-          ${rec.palette.swatches
-            .map(
-              (sw) => `
-            <div class="swatch-item">
-              <div class="swatch-circle" style="background:${sw.hex}" title="${sw.name} (${sw.hex})"></div>
-              <span>${sw.name}</span>
+      <!-- INTERACTIVE VISUAL FLATLAY MIX & MATCH STUDIO -->
+      <div class="flatlay-studio-grid">
+        <div class="flatlay-stage" style="background-image:url('${dest.image}')">
+          <div class="flatlay-stage-inner">
+            <span class="flatlay-score-pill">✨ Độ ăn ảnh trên nền ${dest.name}: ${mixScore.score}/100</span>
+            <svg viewBox="0 0 220 190" width="210" height="182" aria-label="Minh họa phối màu outfit">
+              <path d="M56 26 L88 18 L110 34 L132 18 L164 26 L184 72 L158 84 L148 56 L148 112 L72 112 L72 56 L62 84 L36 72 Z"
+                fill="${accentSw.hex}" stroke="rgba(255,255,255,0.85)" stroke-width="2.2" opacity="0.95" />
+              <path d="M84 22 L110 38 L136 22 L144 96 L76 96 Z"
+                fill="${topSw.hex}" stroke="rgba(18,33,44,0.22)" stroke-width="1.6" />
+              ${
+                isFemale
+                  ? `<path d="M76 98 L144 98 L162 174 L58 174 Z" fill="${bottomSw.hex}" stroke="rgba(255,255,255,0.85)" stroke-width="2" />`
+                  : `<path d="M76 98 L144 98 L148 174 L118 174 L110 132 L102 174 L72 174 Z" fill="${bottomSw.hex}" stroke="rgba(255,255,255,0.85)" stroke-width="2" />`
+              }
+              <rect x="158" y="118" width="38" height="32" rx="7" fill="${accentSw.hex}" stroke="#fff" stroke-width="2" />
+              <path d="M167 118 C167 104, 187 104, 187 118" fill="none" stroke="#fff" stroke-width="2.2" />
+              ${isCouple ? `<circle cx="38" cy="136" r="16" fill="${topSw.hex}" stroke="#fff" stroke-width="2" /><text x="38" y="141" text-anchor="middle" font-size="14">💑</text>` : ''}
+            </svg>
+            <div class="flatlay-color-legend">
+              <span><i style="background:${topSw.hex}"></i>Áo: ${topSw.name}</span>
+              <span><i style="background:${bottomSw.hex}"></i>${isFemale ? 'Váy/Quần' : 'Quần'}: ${bottomSw.name}</span>
+              <span><i style="background:${accentSw.hex}"></i>Khoác/Túi: ${accentSw.name}</span>
             </div>
-          `
-            )
-            .join('')}
+          </div>
         </div>
-        <div class="outfit-photo-tip">
-          <strong>📸 Mẹo chụp ảnh nổi bật:</strong> ${rec.palette.photoTip}
+
+        <div class="flatlay-mixer-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:0.9rem;">🎨 Tự Mix & Match màu trên nền ${dest.name}</strong>
+            <span class="muted" style="font-size:0.76rem;">Bối cảnh: ${rec.palette.backdrop}</span>
+          </div>
+
+          <div class="mixer-slot-tabs" id="outfitMixSlotTabs">
+            <button type="button" class="mixer-slot-btn ${activeMixSlot === 'top' ? 'active' : ''}" data-mix-slot="top">👕 Đổi màu Áo</button>
+            <button type="button" class="mixer-slot-btn ${activeMixSlot === 'bottom' ? 'active' : ''}" data-mix-slot="bottom">👖 Đổi màu ${isFemale ? 'Váy / Quần' : 'Quần'}</button>
+            <button type="button" class="mixer-slot-btn ${activeMixSlot === 'accent' ? 'active' : ''}" data-mix-slot="accent">🧥 Đổi màu Khoác & Túi</button>
+          </div>
+
+          <div class="swatch-strip" id="outfitSwatchPicker">
+            ${sw
+              .map((item, sIdx) => {
+                const currentChosen = activeMixSlot === 'top' ? topSw : activeMixSlot === 'bottom' ? bottomSw : accentSw;
+                const isSel = currentChosen.hex === item.hex;
+                return `
+                <button type="button" class="swatch-btn ${isSel ? 'active' : ''}" data-pick-swatch="${sIdx}">
+                  <div class="swatch-circle" style="background:${item.hex}" title="${item.name} (${item.hex})"></div>
+                  <span>${item.name}</span>
+                </button>
+              `;
+              })
+              .join('')}
+          </div>
+
+          <div class="outfit-photo-tip">
+            <div><strong>${mixScore.verdict}</strong></div>
+            <div style="margin-top:4px;"><strong>📸 Mẹo chụp ảnh:</strong> ${rec.palette.photoTip}</div>
+            ${rec.formula.transportTip ? `<div style="margin-top:4px;color:var(--primary);font-weight:600;">${rec.formula.transportTip}</div>` : ''}
+          </div>
         </div>
       </div>
 
+      <!-- 4-PIECE FORMULA -->
       <div class="outfit-formula-grid">
         <div class="formula-box">
-          <h5>👕 Áo & Lớp khoác ngoài</h5>
+          <h5>👕 Áo & Lớp khoác (${topSw.name} / ${accentSw.name})</h5>
           <p>${rec.formula.top}</p>
         </div>
         <div class="formula-box">
-          <h5>👖 Quần / Chân váy</h5>
+          <h5>👖 Quần / Chân váy (${bottomSw.name})</h5>
           <p>${rec.formula.bottom}</p>
         </div>
         <div class="formula-box">
-          <h5>👟 Giày dép phù hợp di chuyển</h5>
+          <h5>👟 Giày dép phù hợp địa hình</h5>
           <p>${rec.formula.shoes}</p>
         </div>
         <div class="formula-box">
@@ -1428,21 +1505,66 @@ function openDetailModal(destId, jumpSection = null) {
         </div>
       </div>
 
-      <div class="outfit-scenarios-grid">
-        ${rec.formula.scenarios
+      <!-- DAY-BY-DAY LOOKBOOK SYNCED TO REAL ITINERARY -->
+      <strong style="font-size:0.88rem;display:block;margin-bottom:8px;">📆 Lookbook phối đồ theo từng ngày lịch trình tại ${dest.name}:</strong>
+      <div class="lookbook-days-grid">
+        ${rec.dayLookbook
           .map(
-            (sc) => `
-          <div class="scenario-card">
-            <strong>${sc.slot}</strong>
-            <p>${sc.outfit}</p>
+            (dl) => `
+          <div class="lookbook-day-card">
+            <div class="lookbook-day-head">
+              <span class="day-badge" style="font-size:0.72rem;padding:2px 8px;">Ngày ${dl.day}</span>
+              <span class="muted" style="font-size:0.74rem;font-weight:700;">${dl.spotContext}</span>
+              <span class="lookbook-dots" title="${dl.colors.map((c) => c.name).join(' + ')}">
+                ${dl.colors.map((c) => `<i style="background:${c.hex}"></i>`).join('')}
+              </span>
+            </div>
+            <strong style="font-size:0.82rem;color:var(--ink);">${dl.title}</strong>
+            <p style="font-size:0.79rem;color:var(--ink-muted);margin:0;">👗 ${dl.outfitAdvice}</p>
+            <div style="font-size:0.76rem;color:var(--primary);font-weight:600;">👟 ${dl.shoeAdvice}</div>
           </div>
         `
           )
           .join('')}
       </div>
 
+      <!-- CAPSULE WARDROBE & DESTINATION DO'S / DON'TS -->
+      <div class="capsule-dont-grid">
+        <div class="capsule-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:0.86rem;">🧳 Tủ đồ Capsule tối ưu cho ${rec.capsule.days} ngày</strong>
+            <span class="partner-badge" style="background:var(--primary-soft);color:var(--primary);">
+              ${rec.capsule.outfitsPossible} cách phối • ~${rec.capsule.estWeightKg} kg ${rec.capsule.fitsCarryOn ? '(Vừa xách tay 7kg!)' : ''}
+            </span>
+          </div>
+          <div class="capsule-list">
+            ${rec.capsule.items
+              .map(
+                (it) => `
+              <div class="capsule-item">
+                <strong>${it.icon} ${it.count}</strong>
+                <span class="muted">${it.detail}</span>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="dont-card">
+          <strong style="font-size:0.86rem;color:var(--accent);display:block;margin-bottom:6px;">🚫 Nên tránh riêng tại ${dest.name}</strong>
+          ${
+            rec.avoidColors.length > 0
+              ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">${rec.avoidColors.map((c) => `<span class="stop-custom-badge">✕ ${c}</span>`).join('')}</div>`
+              : ''
+          }
+          <p style="font-size:0.81rem;color:var(--ink);line-height:1.55;margin:0;">${rec.avoidNote}</p>
+        </div>
+      </div>
+
       <div class="outfit-actions-bar">
-        <button type="button" class="btn btn-primary btn-sm" id="addOutfitToPackingBtn">➕ Thêm set đồ này vào Checklist hành lý</button>
+        <button type="button" class="btn btn-primary btn-sm" id="addOutfitToPackingBtn">➕ Thêm trọn bộ vào Checklist hành lý</button>
+        <button type="button" class="btn btn-outline btn-sm" id="copyOutfitPlanBtn">📋 Copy Lookbook từng ngày</button>
         <a class="btn btn-outline btn-sm" href="${rec.pinterestUrl}" target="_blank" rel="noopener noreferrer">📌 Xem ảnh mẫu Pinterest ↗</a>
         <a class="btn btn-outline btn-sm" href="${rec.shopeeUrl}" target="_blank" rel="noopener noreferrer">🛍️ Tìm đồ trên Shopee ↗</a>
       </div>
@@ -1457,6 +1579,13 @@ function openDetailModal(destId, jumpSection = null) {
       renderOutfitStudio();
     });
 
+    root.querySelector('#outfitWeatherStrip')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-outfit-weather]');
+      if (!btn) return;
+      currentWeatherMode = btn.dataset.outfitWeather;
+      renderOutfitStudio();
+    });
+
     root.querySelector('#outfitVibeGrid')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-vibe]');
       if (!btn) return;
@@ -1464,6 +1593,38 @@ function openDetailModal(destId, jumpSection = null) {
       state.outfitPrefs = { audience: currentAudience, vibe: currentVibe };
       saveStorage('vivu_outfit_prefs_v1', state.outfitPrefs);
       renderOutfitStudio();
+    });
+
+    root.querySelector('#outfitMixSlotTabs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-mix-slot]');
+      if (!btn) return;
+      activeMixSlot = btn.dataset.mixSlot;
+      renderOutfitStudio();
+    });
+
+    root.querySelector('#outfitSwatchPicker')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-swatch]');
+      if (!btn) return;
+      const picked = sw[Number(btn.dataset.pickSwatch)];
+      if (!picked) return;
+      customColorMix[activeMixSlot] = picked;
+      renderOutfitStudio();
+    });
+
+    root.querySelector('#copyOutfitPlanBtn')?.addEventListener('click', async () => {
+      const lines = [
+        `👗 LOOKBOOK PHỐI ĐỒ ${dest.name.toUpperCase()} (${rec.audienceLabel} • ${rec.vibeLabel})`,
+        `🎨 Bảng màu chọn: Áo ${topSw.name} + Quần/Váy ${bottomSw.name} + Khoác/Túi ${accentSw.name} (${mixScore.score}/100 điểm ăn ảnh)`,
+        `🧳 Capsule ${rec.capsule.days} ngày (~${rec.capsule.estWeightKg}kg): ${rec.capsule.items.map((i) => i.count).join(' • ')}`,
+        `🚫 Lưu ý tránh: ${rec.avoidNote}`,
+        ...rec.dayLookbook.map((d) => `\n• Ngày ${d.day} (${d.title}):\n  - Set: ${d.outfitAdvice}\n  - Giày: ${d.shoeAdvice}`)
+      ];
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        showToast('📋 Đã sao chép trọn bộ Lookbook phối đồ từng ngày!');
+      } catch {
+        showToast('Đã tạo Lookbook phối đồ!');
+      }
     });
 
     root.querySelector('#addOutfitToPackingBtn')?.addEventListener('click', () => {
@@ -1622,6 +1783,7 @@ function openDetailModal(destId, jumpSection = null) {
 
     const calc = computePlanBreakdown(dest, plan);
     renderDetailItinerary();
+    renderOutfitStudio();
 
     body.querySelectorAll('#tierSelector .tier-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tier === plan.tier);
@@ -2691,16 +2853,19 @@ function renderTripBuilderBody() {
   if (!calc) return;
   const originMeta = getOriginMeta(state.originCity);
   const allDomestic = calc.stops.every((s) => s.dest.region === 'vietnam');
+  const hasIslandStop = calc.stops.some((s) => ['phu-quoc', 'con-dao'].includes(s.dest.id));
+  const hasIntlStop = calc.stops.some((s) => s.dest.region !== 'vietnam');
+  const canDriveRoute = allDomestic && !hasIslandStop;
+  const isMixedRegionsFar =
+    (hasIntlStop && calc.stops.some((s) => s.dest.region === 'vietnam')) ||
+    (new Set(calc.stops.map((s) => s.dest.subRegion)).size >= 3 && hasIntlStop);
   const isMotorbikeRoute =
     calc.outboundOpt.mode === 'motorbike' ||
     calc.returnOpt.mode === 'motorbike' ||
     calc.legs.some((l) => l.modeId === 'motorbike');
-  const multiMapsUrl = buildMultiStopMapsUrl(
-    calc.stops,
-    state.originCity,
-    allDomestic,
-    isMotorbikeRoute ? 'motorbike' : 'driving'
-  );
+  const multiMapsUrl = canDriveRoute
+    ? buildMultiStopMapsUrl(calc.stops, state.originCity, true, isMotorbikeRoute ? 'motorbike' : 'driving')
+    : buildMapsPlaceUrl(calc.stops[0].dest.name, calc.stops[0].dest);
 
   // Donut SVG math
   const r = 46;
@@ -2799,6 +2964,12 @@ function renderTripBuilderBody() {
       <button type="button" class="btn btn-outline btn-xs" id="mtResetTweaksBtn" title="Khôi phục mọi tùy chỉnh giá, chặng nối và lịch trình">↺ Đặt lại tinh chỉnh</button>
       <button type="button" class="btn btn-ghost btn-xs" id="builderClearBtn">Xóa hết</button>
     </div>
+
+    ${
+      isMixedRegionsFar
+        ? `<div class="mt-route-warning">⚠️ Lưu ý tuyến ghép: Hành trình của bạn đang gộp nhiều vùng/quốc gia cách nhau rất xa — cân nhắc tăng thêm số ngày hoặc tách thành 2 chuyến riêng để tránh mất sức vì di chuyển nhé!</div>`
+        : ''
+    }
 
     <!-- 3. Outbound & Return Main Transport Customizer + Origin Switcher -->
     <div class="mt-main-transport-box">
@@ -3019,13 +3190,20 @@ function renderTripBuilderBody() {
         </div>
         <div class="mt-action-strip">
           <a class="btn btn-outline btn-xs" href="${multiMapsUrl}" target="_blank" rel="noopener noreferrer" id="mtOpenMapsRouteBtn">
-            ${isMotorbikeRoute ? '🏍️ Maps Xe máy (tránh cao tốc) ↗' : '🗺️ Xem tuyến Google Maps ↗'}
+            ${
+              !canDriveRoute
+                ? '🗺️ Xem bản đồ điểm đầu (có chặng bay/biển) ↗'
+                : isMotorbikeRoute
+                ? '🏍️ Maps Xe máy (tránh cao tốc) ↗'
+                : '🗺️ Xem tuyến Google Maps ↗'
+            }
           </a>
           <button type="button" class="btn btn-outline btn-xs" id="shareMultiTripBtn">🔗 Chia sẻ link</button>
           <button type="button" class="btn btn-outline btn-xs" id="printMultiTripPdfBtn">🖨️ In / Lưu PDF</button>
           <button type="button" class="btn btn-primary btn-xs" id="copyMultiTripBtn">📋 Sao chép text</button>
         </div>
       </div>
+      <div class="muted" style="font-size:0.74rem;margin:-10px 0 12px;">💡 Dự toán tham khảo theo mặt bằng giá thực tế 2026 — bấm nút Booking / Google Flights / Vexere để kiểm tra giá trực tiếp theo ngày khởi hành.</div>
 
       <div class="mt-studio-grid">
         <div>
@@ -3321,8 +3499,27 @@ function bindTripBuilderEvents(body, calc) {
 
   body.querySelectorAll('[data-mt-outbound]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.multiTrip.outboundMode = btn.dataset.mtOutbound;
+      const pickedMode = btn.dataset.mtOutbound;
+      state.multiTrip.outboundMode = pickedMode;
       state.multiTrip.mainTransportOverride = null;
+      if ((pickedMode === 'motorbike' || pickedMode === 'car') && calc) {
+        const hasReturnMode = calc.returnOptions.some((o) => o.mode === pickedMode);
+        if (hasReturnMode) state.multiTrip.returnMode = pickedMode;
+        state.multiTrip.legOverrides = state.multiTrip.legOverrides || {};
+        let syncedLegs = 0;
+        calc.legs.forEach((leg) => {
+          const matchLeg = leg.options.find((o) => o.id === pickedMode || o.modeId === pickedMode);
+          if (matchLeg) {
+            state.multiTrip.legOverrides[leg.pairKey] = { optionId: matchLeg.id };
+            syncedLegs++;
+          }
+        });
+        if (syncedLegs > 0 || hasReturnMode) {
+          showToast(
+            `${pickedMode === 'motorbike' ? '🏍️' : '🚗'} Đã đồng bộ ${pickedMode === 'motorbike' ? 'Xe máy' : 'Ô tô tự lái'} cho cả chiều đi, chặng nối & chiều về!`
+          );
+        }
+      }
       saveMultiTrip();
       renderTripBuilderBody();
     });
@@ -3773,6 +3970,18 @@ function setOriginCity(newOriginId, fromBuilder = false) {
   if (!ORIGIN_CITIES[newOriginId]) return;
   state.originCity = newOriginId;
   saveStorage('vivu_origin_city_v1', state.originCity);
+
+  Object.keys(state.customPlans || {}).forEach((destId) => {
+    const dest = DESTINATIONS.find((d) => d.id === destId);
+    if (!dest) return;
+    const defOpt = getDefaultTransportOption(dest, newOriginId);
+    state.customPlans[destId].transportMode = defOpt.mode;
+    if (state.customPlans[destId].units) {
+      state.customPlans[destId].units.flightPerPerson = defOpt.costVND;
+    }
+  });
+  saveStorage('vivu_custom_plans_v3', state.customPlans);
+
   state.multiTrip.outboundMode = null;
   state.multiTrip.returnMode = null;
   state.multiTrip.mainTransportOverride = null;
