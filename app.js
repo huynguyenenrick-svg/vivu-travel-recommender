@@ -56,6 +56,23 @@ import {
   formatDurationVi,
   formatClockShort
 } from './utils/livePrices.js';
+import {
+  getLang,
+  isEn,
+  toggleLang,
+  tx,
+  applyStaticI18n,
+  localizeDest,
+  localizePreset,
+  localizeOriginName,
+  localizeTransportLabel,
+  localizeWeatherLabel,
+  EN_STYLE_LABELS,
+  EN_SEASON_LABELS,
+  EN_COMPANION_LABELS,
+  EN_BUDGET_LABELS,
+  EN_MONTH_LABELS
+} from './utils/i18n.js';
 
 const MAX_SLIDER_BUDGET = 70000000;
 
@@ -128,15 +145,21 @@ function roundStep(val, step = 25000) {
 function formatVND(amount) {
   if (amount >= 1000000) {
     const millions = amount / 1000000;
+    if (isEn()) {
+      const formatted = millions % 1 === 0 ? millions.toFixed(0) : millions.toFixed(1);
+      return `${formatted}M VND`;
+    }
     const formatted = millions % 1 === 0 ? millions.toFixed(0) : millions.toFixed(1).replace('.', ',');
     return `${formatted} tr`;
   }
-  if (amount <= 0) return '0 đ';
-  return `${Math.round(amount / 1000).toLocaleString('vi-VN')}k`;
+  if (amount <= 0) return isEn() ? '0 VND' : '0 đ';
+  return `${Math.round(amount / 1000).toLocaleString(isEn() ? 'en-US' : 'vi-VN')}k`;
 }
 
 function formatFullVND(amount) {
-  return `${Math.round(amount).toLocaleString('vi-VN')} đ`;
+  return isEn()
+    ? `${Math.round(amount).toLocaleString('en-US')} VND`
+    : `${Math.round(amount).toLocaleString('vi-VN')} đ`;
 }
 
 function formatNumberInput(amount) {
@@ -157,18 +180,21 @@ function stripVietnameseAccents(str) {
 }
 
 function formatBestMonthsText(months = []) {
-  if (!months || months.length === 0) return 'Quanh năm';
-  if (months.length >= 10) return 'Quanh năm';
-  return months.map((m) => `T${m}`).join(', ');
+  if (!months || months.length === 0 || months.length >= 10) {
+    return tx('Quanh năm', 'Year-round');
+  }
+  return isEn()
+    ? months.map((m) => EN_MONTH_LABELS[m - 1] || `M${m}`).join(', ')
+    : months.map((m) => `T${m}`).join(', ');
 }
 
 function getShortVisaBadge(visaNote = '') {
   const lower = visaNote.trim().toLowerCase();
-  if (lower.startsWith('nội địa')) return 'Nội địa (CCCD)';
-  if (lower.startsWith('miễn visa')) return 'Miễn visa';
-  if (lower.includes('visa schengen') && !lower.includes('đài loan')) return 'Cần Visa Schengen';
-  if (lower.includes('subclass 600') || lower.includes('e-visa')) return 'Cần Visa / e-Visa';
-  return 'Cần xin Visa';
+  if (lower.startsWith('nội địa')) return tx('Nội địa (CCCD)', 'Domestic');
+  if (lower.startsWith('miễn visa')) return tx('Miễn visa', 'Visa-free');
+  if (lower.includes('visa schengen') && !lower.includes('đài loan')) return tx('Cần Visa Schengen', 'Schengen Visa');
+  if (lower.includes('subclass 600') || lower.includes('e-visa')) return tx('Cần Visa / e-Visa', 'Visa / e-Visa');
+  return tx('Cần xin Visa', 'Visa required');
 }
 
 function setRangeFill(inputEl) {
@@ -485,27 +511,32 @@ function renderActiveFiltersBar() {
   const tags = [];
 
   if (state.region !== 'all') {
-    tags.push(state.region === 'vietnam' ? '🇻🇳 Việt Nam' : '✈️ Quốc tế');
+    tags.push(state.region === 'vietnam' ? tx('🇻🇳 Việt Nam', '🇻🇳 Vietnam') : tx('✈️ Quốc tế', '✈️ International'));
   }
   if (state.maxBudget < MAX_SLIDER_BUDGET) {
-    tags.push(`💰 Tối đa ${formatVND(state.maxBudget)}/người`);
+    tags.push(tx(`💰 Tối đa ${formatVND(state.maxBudget)}/người`, `💰 Max ${formatVND(state.maxBudget)}/pax`));
   }
   if (state.days !== 'all') {
-    const map = { short: '⚡ 2–3 ngày', medium: '🗓️ 4–5 ngày', long: '🧳 6+ ngày' };
+    const map = isEn()
+      ? { short: '⚡ 2–3 days', medium: '🗓️ 4–5 days', long: '🧳 6+ days' }
+      : { short: '⚡ 2–3 ngày', medium: '🗓️ 4–5 ngày', long: '🧳 6+ ngày' };
     tags.push(map[state.days]);
   }
   if (state.season !== 'all') {
-    tags.push(`${SEASON_LABELS[state.season].icon} ${SEASON_LABELS[state.season].label}`);
+    const sMeta = isEn() ? EN_SEASON_LABELS[state.season] : SEASON_LABELS[state.season];
+    tags.push(`${sMeta.icon} ${sMeta.label}`);
   }
   if (state.companion !== 'all') {
-    tags.push(`${COMPANION_LABELS[state.companion].icon} ${COMPANION_LABELS[state.companion].label}`);
+    const cMeta = isEn() ? EN_COMPANION_LABELS[state.companion] : COMPANION_LABELS[state.companion];
+    tags.push(`${cMeta.icon} ${cMeta.label}`);
   }
   if (state.transportMode !== 'all' && TRANSPORT_MODE_META[state.transportMode]) {
     const tm = TRANSPORT_MODE_META[state.transportMode];
-    tags.push(`${tm.icon} ${tm.label}`);
+    tags.push(`${tm.icon} ${localizeTransportLabel(state.transportMode, tm.label)}`);
   }
   state.styles.forEach((s) => {
-    tags.push(`${STYLE_LABELS[s].icon} ${STYLE_LABELS[s].label}`);
+    const stMeta = isEn() ? EN_STYLE_LABELS[s] : STYLE_LABELS[s];
+    tags.push(`${stMeta.icon} ${stMeta.label}`);
   });
   if (state.search.trim()) {
     tags.push(`🔍 "${state.search.trim()}"`);
@@ -528,7 +559,10 @@ function renderDestinations(animate = true) {
   const countEl = document.getElementById('resultsCount');
   const list = getFilteredDestinations();
 
-  countEl.textContent = `Hiển thị ${list.length} / ${DESTINATIONS.length} điểm đến`;
+  countEl.textContent = tx(
+    `Hiển thị ${list.length} / ${DESTINATIONS.length} điểm đến`,
+    `Showing ${list.length} / ${DESTINATIONS.length} destinations`
+  );
 
   if (list.length === 0) {
     grid.innerHTML = '';
@@ -541,11 +575,14 @@ function renderDestinations(animate = true) {
 
   grid.innerHTML = list
     .map((dest, idx) => {
+      const loc = localizeDest(dest);
       const isFav = state.wishlist.includes(dest.id);
       const isComp = state.compare.includes(dest.id);
       const isInTrip = (state.multiTrip.stops || []).some((s) => s.id === dest.id);
-      const regionText = dest.region === 'vietnam' ? '🇻🇳 Việt Nam' : `✈️ ${dest.country}`;
+      const regionText = dest.region === 'vietnam' ? tx('🇻🇳 Việt Nam', '🇻🇳 Vietnam') : `✈️ ${loc.country}`;
       const stagger = animate ? Math.min(idx * 30, 260) : 0;
+      const styleDict = isEn() ? EN_STYLE_LABELS : STYLE_LABELS;
+      const budgetDict = isEn() ? EN_BUDGET_LABELS : BUDGET_LABELS;
 
       const total = Math.max(1, dest.calc.grandTotal);
       const segs = CATEGORY_META.map((cat) => {
@@ -568,26 +605,27 @@ function renderDestinations(animate = true) {
         .join(' • ');
 
       const liveW = getCachedWeather(dest.id);
+      const tLabel = localizeTransportLabel(dest.calc.transportOpt.mode, dest.calc.transportOpt.label);
       return `
         <article class="dest-card glare-target" style="--stagger: ${stagger}ms; ${!animate ? 'animation:none;' : ''}">
           <div class="dest-media" style="background: ${dest.gradient}" data-open-detail="${dest.id}">
-            <img src="${dest.image}" alt="${dest.name}" loading="lazy" onerror="this.style.display='none'" />
+            <img src="${dest.image}" alt="${loc.name}" loading="lazy" onerror="this.style.display='none'" />
             <div class="dest-media-overlay"></div>
             <div class="dest-top-badges">
               <span class="region-pill">${regionText}</span>
               ${
                 liveW
-                  ? `<span class="card-live-weather-pill" title="Thời tiết thời gian thực tại ${dest.name}: ${liveW.label} (${liveW.temp}°C)">${liveW.icon} ${liveW.temp}°C</span>`
+                  ? `<span class="card-live-weather-pill" title="${tx('Thời tiết hiện tại tại', 'Live weather in')} ${loc.name}: ${localizeWeatherLabel(liveW.label)} (${liveW.temp}°C)">${liveW.icon} ${liveW.temp}°C</span>`
                   : ''
               }
               ${
                 showMatch
-                  ? `<span class="match-pill ${matchClass}">✨ ${dest.matchScore}% hợp gu</span>`
-                  : `<span class="match-pill">${BUDGET_LABELS[dest.budgetTier]?.short || 'Phổ biến'}</span>`
+                  ? `<span class="match-pill ${matchClass}">✨ ${dest.matchScore}% ${tx('hợp gu', 'match')}</span>`
+                  : `<span class="match-pill">${budgetDict[dest.budgetTier]?.short || tx('Phổ biến', 'Popular')}</span>`
               }
             </div>
             <div class="dest-media-title">
-              <h3>${dest.name}</h3>
+              <h3>${loc.name}</h3>
               <span>${dest.subRegion}</span>
             </div>
             <div class="card-icon-actions">
@@ -595,57 +633,57 @@ function renderDestinations(animate = true) {
                 type="button"
                 class="icon-circle-btn ${isInTrip ? 'active-trip' : ''}"
                 data-toggle-trip="${dest.id}"
-                title="${isInTrip ? 'Bỏ khỏi hành trình đa điểm' : 'Ghép vào hành trình đa điểm'}"
-                aria-label="Ghép hành trình đa điểm"
+                title="${isInTrip ? tx('Bỏ khỏi hành trình đa điểm', 'Remove from multi-stop trip') : tx('Ghép vào hành trình đa điểm', 'Add to multi-stop trip')}"
+                aria-label="Multi-stop trip"
               >🗺️</button>
               <button
                 type="button"
                 class="icon-circle-btn ${isFav ? 'active-fav' : ''}"
                 data-toggle-fav="${dest.id}"
-                title="${isFav ? 'Bỏ yêu thích' : 'Lưu yêu thích'}"
-                aria-label="Yêu thích"
+                title="${isFav ? tx('Bỏ yêu thích', 'Remove from wishlist') : tx('Lưu yêu thích', 'Save to wishlist')}"
+                aria-label="Wishlist"
               >${isFav ? '❤️' : '🤍'}</button>
               <button
                 type="button"
                 class="icon-circle-btn ${isComp ? 'active-compare' : ''}"
                 data-toggle-compare="${dest.id}"
-                title="${isComp ? 'Bỏ so sánh' : 'Thêm vào so sánh'}"
-                aria-label="So sánh"
+                title="${isComp ? tx('Bỏ so sánh', 'Remove from compare') : tx('Thêm vào so sánh', 'Compare destination')}"
+                aria-label="Compare"
               >⚖️</button>
             </div>
           </div>
 
           <div class="dest-body">
-            <p class="dest-tagline">${dest.tagline}</p>
+            <p class="dest-tagline">${loc.tagline}</p>
 
             <div class="dest-tags">
               ${(dest.styles || [])
                 .slice(0, 4)
                 .map((s) => {
                   const isMatched = state.styles.includes(s);
-                  return `<span class="mini-tag ${isMatched ? 'matched' : ''}">${STYLE_LABELS[s]?.icon || ''} ${STYLE_LABELS[s]?.label || s}</span>`;
+                  return `<span class="mini-tag ${isMatched ? 'matched' : ''}">${styleDict[s]?.icon || ''} ${styleDict[s]?.label || s}</span>`;
                 })
                 .join('')}
             </div>
 
             <div class="card-quick-facts">
-              ${topSpots ? `<div class="qf-line"><strong>📍 Điểm nhấn:</strong> ${topSpots}</div>` : ''}
-              ${topFoods ? `<div class="qf-line"><strong>🍜 Đặc sản:</strong> ${topFoods}</div>` : ''}
-              <div class="qf-line"><strong>🗓️ Tháng đẹp:</strong> ${formatBestMonthsText(dest.bestMonths)}</div>
+              ${topSpots ? `<div class="qf-line"><strong>📍 ${tx('Điểm nhấn', 'Highlights')}:</strong> ${topSpots}</div>` : ''}
+              ${topFoods ? `<div class="qf-line"><strong>🍜 ${tx('Đặc sản', 'Must-try food')}:</strong> ${topFoods}</div>` : ''}
+              <div class="qf-line"><strong>🗓️ ${tx('Tháng đẹp', 'Best months')}:</strong> ${formatBestMonthsText(dest.bestMonths)}</div>
             </div>
 
             <div class="card-cost-box">
               <div class="card-cost-top">
                 <small>
-                  Dự toán (${dest.calc.days}N${dest.calc.nights}Đ)
-                  ${dest.isCustom ? '<span class="custom-dot-badge">Đã chỉnh ✏️</span>' : ''}
+                  ${tx(`Dự toán (${dest.calc.days}N${dest.calc.nights}Đ)`, `Est. (${dest.calc.days}D${dest.calc.nights}N)`)}
+                  ${dest.isCustom ? `<span class="custom-dot-badge">${tx('Đã chỉnh ✏️', 'Edited ✏️')}</span>` : ''}
                 </small>
-                <span class="card-cost-price">~${formatVND(dest.estPerPerson)} / người</span>
+                <span class="card-cost-price">~${formatVND(dest.estPerPerson)} / ${tx('người', 'pax')}</span>
               </div>
               <div class="mini-stacked-bar">${segs}</div>
               <div class="card-cost-sub">
-                <span title="Các phương tiện có thể đi: ${dest.transportOptions.map((o) => o.label).join(', ')}">
-                  ${dest.calc.transportOpt.icon} ${dest.calc.transportOpt.label.split(' ')[0]} ~${formatVND(dest.calc.categories.flight / dest.calc.people)}
+                <span title="${tx('Phương tiện có thể đi', 'Available transport')}: ${dest.transportOptions.map((o) => localizeTransportLabel(o.mode, o.label)).join(', ')}">
+                  ${dest.calc.transportOpt.icon} ${tLabel.split(' ')[0]} ~${formatVND(dest.calc.categories.flight / dest.calc.people)}
                   <span style="opacity:0.65;margin-left:3px;">(${dest.transportOptions.map((o) => o.icon).join('')})</span>
                 </span>
                 <span title="${dest.visaNote || ''}">🛂 ${getShortVisaBadge(dest.visaNote)}</span>
@@ -653,9 +691,9 @@ function renderDestinations(animate = true) {
             </div>
 
             <div class="dest-footer">
-              <span class="rating-text">⭐ ${dest.rating.toFixed(1)} • ${(dest.itinerary || []).length} ngày lịch trình</span>
+              <span class="rating-text">⭐ ${dest.rating.toFixed(1)} • ${(dest.itinerary || []).length} ${tx('ngày lịch trình', 'day plan')}</span>
               <button type="button" class="btn btn-primary btn-sm" data-open-detail="${dest.id}">
-                Xem chi tiết →
+                ${tx('Xem chi tiết →', 'View Guide →')}
               </button>
             </div>
           </div>
@@ -748,23 +786,23 @@ function openDetailModal(destId, jumpSection = null) {
 
   body.innerHTML = `
     <div class="detail-hero" style="background: ${dest.gradient}">
-      <img src="${dest.image}" alt="${dest.name}" onerror="this.style.display='none'" />
+      <img src="${dest.image}" alt="${localizeDest(dest).name}" onerror="this.style.display='none'" />
       <div class="detail-hero-overlay">
         <span style="font-size:0.84rem;font-weight:700;opacity:0.94;">
-          ${dest.region === 'vietnam' ? '🇻🇳 Việt Nam' : `✈️ ${dest.country}`} • ${dest.subRegion}
+          ${dest.region === 'vietnam' ? tx('🇻🇳 Việt Nam', '🇻🇳 Vietnam') : `✈️ ${localizeDest(dest).country}`} • ${dest.subRegion}
         </span>
-        <h2 id="detailTitle">${dest.name}</h2>
-        <p style="opacity:0.94;margin-top:4px;">${dest.tagline}</p>
+        <h2 id="detailTitle">${localizeDest(dest).name}</h2>
+        <p style="opacity:0.94;margin-top:4px;">${localizeDest(dest).tagline}</p>
       </div>
     </div>
 
     <div class="detail-nav-tabs">
-      <button type="button" class="detail-tab-btn active" data-jump="#sec-itinerary">🗓️ Lịch trình từng giờ</button>
-      <button type="button" class="detail-tab-btn" data-jump="#sec-outfit">👗 Phối đồ theo gu</button>
-      <button type="button" class="detail-tab-btn" data-jump="#sec-booking">🔗 Đặt phòng & Review</button>
-      <button type="button" class="detail-tab-btn" data-jump="#sec-guide">🧭 Cẩm nang & Khu ở</button>
-      <button type="button" class="detail-tab-btn" data-jump="#sec-prices">🍜 Quán ngon & Bảng giá</button>
-      <button type="button" class="detail-tab-btn" data-jump="#sec-cost">🎛️ Tinh chỉnh chi phí</button>
+      <button type="button" class="detail-tab-btn active" data-jump="#sec-itinerary">🗓️ ${tx('Lịch trình từng giờ', 'Hourly Itinerary')}</button>
+      <button type="button" class="detail-tab-btn" data-jump="#sec-outfit">👗 ${tx('Phối đồ theo gu', 'Outfit Studio')}</button>
+      <button type="button" class="detail-tab-btn" data-jump="#sec-booking">🔗 ${tx('Đặt phòng & Review', 'Booking & Prices')}</button>
+      <button type="button" class="detail-tab-btn" data-jump="#sec-guide">🧭 ${tx('Cẩm nang & Khu ở', 'Guide & Stay')}</button>
+      <button type="button" class="detail-tab-btn" data-jump="#sec-prices">🍜 ${tx('Quán ngon & Bảng giá', 'Food & Prices')}</button>
+      <button type="button" class="detail-tab-btn" data-jump="#sec-cost">🎛️ ${tx('Tinh chỉnh chi phí', 'Budget Studio')}</button>
     </div>
 
     <div class="detail-content">
@@ -838,13 +876,13 @@ function openDetailModal(destId, jumpSection = null) {
            ===================================== -->
       <div class="detail-section" id="sec-booking">
         <div class="detail-section-header">
-          <h3>🔗 Kết nối đặt phòng, Vé tham quan & Đọc Review thật</h3>
-          <span class="muted" style="font-size:0.82rem;">Tự động truyền ngày đi, số người & số phòng sang đối tác</span>
+          <h3>🔗 ${tx('Kết nối đặt phòng, Vé tham quan & Đọc Review thật', 'Smart Booking, Live Prices & Real Reviews')}</h3>
+          <span class="muted" style="font-size:0.82rem;">${tx('Tự động truyền ngày đi, số người & số phòng sang đối tác', 'Auto-syncs dates, guests & rooms across booking partners')}</span>
         </div>
         <div class="booking-hub">
           <div class="booking-sync-bar">
             <div class="booking-date-picker">
-              <label for="bookingCheckInDate">🗓️ Ngày đi dự kiến:</label>
+              <label for="bookingCheckInDate">🗓️ ${tx('Ngày đi dự kiến:', 'Check-in date:')}</label>
               <input type="date" id="bookingCheckInDate" value="${state.checkInDate}" />
               <span class="muted" id="bookingCheckOutLabel" style="font-size:0.82rem;font-weight:600;"></span>
             </div>
@@ -859,12 +897,15 @@ function openDetailModal(destId, jumpSection = null) {
                 <div class="live-prices-route-meta" id="livePricesRouteMeta"></div>
               </div>
               <button type="button" class="btn btn-accent btn-sm" id="fetchLivePricesBtn">
-                📡 Tra giá vé máy bay &amp; khách sạn THẬT
+                📡 ${tx('Tra giá vé máy bay & khách sạn THẬT', 'Fetch LIVE Flights & Hotels')}
               </button>
             </div>
             <div class="live-prices-body" id="livePricesResult">
               <p class="muted" style="font-size:0.82rem;margin:0;">
-                Nhấn nút trên để gọi <strong>Netlify Function (<code>/api/live-prices</code>)</strong> quét giá vé máy bay khứ hồi &amp; phòng khách sạn thật theo ngày bạn chọn, sau đó bấm <strong>"Áp giá vào Dự toán"</strong> để đồng bộ thẳng vào biểu đồ chi phí!
+                ${tx(
+                  'Nhấn nút trên để gọi <strong>Netlify Function (<code>/api/live-prices</code>)</strong> quét giá vé máy bay khứ hồi &amp; phòng khách sạn thật theo ngày bạn chọn, sau đó bấm <strong>"Áp giá vào Dự toán"</strong> để đồng bộ thẳng vào biểu đồ chi phí!',
+                  'Click above to call <strong>Netlify Function (<code>/api/live-prices</code>)</strong> for real-time round-trip flights &amp; hotels on your exact dates, then apply any live fare straight into your Budget Studio!'
+                )}
               </p>
             </div>
           </div>
@@ -3196,6 +3237,7 @@ function renderPresetRoutes() {
     : PRESET_MULTI_TRIPS.filter((p) => p.zone === activePresetZone);
 
   grid.innerHTML = filtered.map((preset, idx) => {
+    const lp = localizePreset(preset);
     const calc = computeMultiTripPlan(
       { stops: preset.stops, people: 2, rooms: 1, tier: 'standard' },
       DESTINATIONS,
@@ -3203,22 +3245,22 @@ function renderPresetRoutes() {
       state.originCity
     );
     if (!calc) return '';
-    const thumbs = calc.stops.map((st) => `<img src="${st.dest.image}" alt="${st.dest.name}" loading="lazy" />`).join('');
-    const chain = calc.stops.map((st) => `${st.dest.name.split('–')[0].trim()} (${st.days}N)`).join(' → ');
+    const thumbs = calc.stops.map((st) => `<img src="${st.dest.image}" alt="${localizeDest(st.dest).name}" loading="lazy" />`).join('');
+    const chain = calc.stops.map((st) => `${localizeDest(st.dest).name.split('–')[0].trim()} (${st.days}${tx('N', 'D')})`).join(' → ');
     const stagger = Math.min(idx * 45, 320);
 
     return `
       <button type="button" class="preset-route-card glare-target" style="--stagger: ${stagger}ms;" data-load-preset="${preset.id}">
         <div class="preset-thumbs" style="--cols: ${calc.stops.length}">${thumbs}</div>
         <div class="preset-badge-row">
-          <span class="preset-badge">${preset.badge}</span>
-          <span class="preset-days">${calc.totalDays}N${calc.totalNights}Đ</span>
+          <span class="preset-badge">${lp.badge}</span>
+          <span class="preset-days">${calc.totalDays}${tx('N', 'D')}${calc.totalNights}${tx('Đ', 'N')}</span>
         </div>
-        <h4>${preset.title}</h4>
+        <h4>${lp.title}</h4>
         <div class="preset-chain-text">${chain}</div>
         <div class="preset-footer">
-          <strong>~${formatVND(calc.perPerson)} / người</strong>
-          <span>Mở & Tinh chỉnh →</span>
+          <strong>~${formatVND(calc.perPerson)} / ${tx('người', 'pax')}</strong>
+          <span>${tx('Mở & Tinh chỉnh →', 'Open & Customize →')}</span>
         </div>
       </button>
     `;
@@ -3246,13 +3288,13 @@ function renderTripDock() {
   const chainHTML = calc.stops
     .map(
       (st, idx) =>
-        `<span class="dock-stop-pill">${idx + 1}. ${st.dest.name.split('–')[0].trim()} (${st.days}N)</span>`
+        `<span class="dock-stop-pill">${idx + 1}. ${localizeDest(st.dest).name.split('–')[0].trim()} (${st.days}${tx('N', 'D')})</span>`
     )
     .join('<span class="dock-arrow">→</span>');
 
   routeEl.innerHTML = `
     ${chainHTML}
-    <span class="dock-summary-chip">${calc.totalDays}N${calc.totalNights}Đ • ~${formatVND(calc.perPerson)}/người</span>
+    <span class="dock-summary-chip">${calc.totalDays}${tx('N', 'D')}${calc.totalNights}${tx('Đ', 'N')} • ~${formatVND(calc.perPerson)}/${tx('người', 'pax')}</span>
   `;
 }
 
@@ -3374,32 +3416,32 @@ function renderTripBuilderBody() {
     <!-- 1. Top Global Trip Controls -->
     <div class="builder-top-controls">
       <div class="param-card">
-        <label>👥 Số người đi</label>
+        <label>👥 ${tx('Số người đi', 'Travelers')}</label>
         <div class="stepper-control">
           <button type="button" class="stepper-btn" data-mt-step="people" data-delta="-1">−</button>
-          <span class="stepper-val">${calc.people} người</span>
+          <span class="stepper-val">${calc.people} ${tx('người', 'pax')}</span>
           <button type="button" class="stepper-btn" data-mt-step="people" data-delta="1">+</button>
         </div>
       </div>
       <div class="param-card">
-        <label>🛏️ Số phòng mỗi đêm</label>
+        <label>🛏️ ${tx('Số phòng mỗi đêm', 'Rooms / night')}</label>
         <div class="stepper-control">
           <button type="button" class="stepper-btn" data-mt-step="rooms" data-delta="-1">−</button>
-          <span class="stepper-val">${calc.rooms} phòng</span>
+          <span class="stepper-val">${calc.rooms} ${tx('phòng', 'room(s)')}</span>
           <button type="button" class="stepper-btn" data-mt-step="rooms" data-delta="1">+</button>
         </div>
       </div>
       <div class="param-card">
-        <label for="mtStartDate">🗓️ Ngày khởi hành</label>
+        <label for="mtStartDate">🗓️ ${tx('Ngày khởi hành', 'Departure date')}</label>
         <input type="date" id="mtStartDate" class="vnd-input" value="${state.checkInDate}" />
       </div>
       <div class="param-card">
-        <label>✨ Mức chi tiêu chung</label>
+        <label>✨ ${tx('Mức chi tiêu chung', 'Spending tier')}</label>
         <div style="display:flex;gap:4px;">
           ${[
-            { id: 'saver', label: 'Tiết kiệm' },
-            { id: 'standard', label: 'Chuẩn' },
-            { id: 'luxury', label: 'Sang' }
+            { id: 'saver', label: tx('Tiết kiệm', 'Saver') },
+            { id: 'standard', label: tx('Chuẩn', 'Standard') },
+            { id: 'luxury', label: tx('Sang', 'Luxury') }
           ]
             .map(
               (t) =>
@@ -3807,12 +3849,18 @@ function renderTripBuilderBody() {
     <div class="mt-stay-hub" id="mtStayHub">
       <div class="mt-stay-hub-header">
         <div>
-          <span class="section-eyebrow">🏨 ĐẶT PHÒNG &amp; CHỖ Ở TỪNG CHẶNG NỐI CHUYẾN</span>
-          <h3 style="font-size:1.12rem;margin:2px 0;">Chốt phòng trọn tuyến cho đủ ${calc.stops.length} điểm dừng (${calc.totalNights} đêm • ${calc.rooms} phòng • ${calc.people} khách)</h3>
-          <p class="muted" style="font-size:0.8rem;margin:0;">Ngày nhận/trả phòng được tự động nối tiếp liên tục giữa các chặng — kèm gợi ý khu nên ở, tên khách sạn mẫu và nút tra giá thật.</p>
+          <span class="section-eyebrow">🏨 ${tx('ĐẶT PHÒNG & CHỖ Ở TỪNG CHẶNG NỐI CHUYẾN', 'CONNECTED MULTI-STOP ACCOMMODATION HUB')}</span>
+          <h3 style="font-size:1.12rem;margin:2px 0;">${tx(
+            `Chốt phòng trọn tuyến cho đủ ${calc.stops.length} điểm dừng (${calc.totalNights} đêm • ${calc.rooms} phòng • ${calc.people} khách)`,
+            `Book stays across all ${calc.stops.length} stops (${calc.totalNights} nights • ${calc.rooms} room(s) • ${calc.people} guests)`
+          )}</h3>
+          <p class="muted" style="font-size:0.8rem;margin:0;">${tx(
+            'Ngày nhận/trả phòng được tự động nối tiếp liên tục giữa các chặng — kèm gợi ý khu nên ở, tên khách sạn mẫu và nút tra giá thật.',
+            'Check-in & check-out dates auto-chain continuously across stops — with neighborhood tips, sample hotels & live price lookup.'
+          )}</p>
         </div>
         <div class="mt-stay-progress-pill">
-          ✅ Đã chốt phòng: <strong>${calc.stops.filter((s) => s.roomBooked).length}/${calc.stops.length} chặng</strong>
+          ✅ ${tx('Đã chốt phòng:', 'Rooms booked:')} <strong>${calc.stops.filter((s) => s.roomBooked).length}/${calc.stops.length} ${tx('chặng', 'stops')}</strong>
         </div>
       </div>
 
@@ -5085,9 +5133,9 @@ function syncGlobalBudgetUI() {
   setRangeFill(slider);
 
   if (state.maxBudget >= MAX_SLIDER_BUDGET) {
-    readout.textContent = 'Không giới hạn';
+    readout.textContent = tx('Không giới hạn', 'Unlimited');
   } else {
-    readout.textContent = `≤ ${formatVND(state.maxBudget)} / người`;
+    readout.textContent = `≤ ${formatVND(state.maxBudget)} / ${tx('người', 'pax')}`;
   }
 
   document.querySelectorAll('#budgetQuickChips .mini-preset').forEach((btn) => {
@@ -5258,9 +5306,34 @@ function initEvents() {
   // Collapsible Advanced Filter Grid Toggle
   const toggleAdvBtn = document.getElementById('toggleAdvancedFiltersBtn');
   const quizGridPanel = document.getElementById('quizGridPanel');
+  const syncToggleAdvLabel = () => {
+    if (!toggleAdvBtn || !quizGridPanel) return;
+    const collapsed = quizGridPanel.classList.contains('hidden');
+    toggleAdvBtn.textContent = collapsed ? tx('🎛️ Mở bộ lọc', '🎛️ Show Filters') : tx('🎛️ Thu gọn lọc', '🎛️ Hide Filters');
+  };
+  syncToggleAdvLabel();
   toggleAdvBtn?.addEventListener('click', () => {
-    const collapsed = quizGridPanel.classList.toggle('hidden');
-    toggleAdvBtn.textContent = collapsed ? '🎛️ Mở bộ lọc' : '🎛️ Thu gọn lọc';
+    quizGridPanel.classList.toggle('hidden');
+    syncToggleAdvLabel();
+  });
+
+  // Bilingual Language Switcher (VI <-> EN)
+  document.getElementById('langToggleBtn')?.addEventListener('click', () => {
+    const next = toggleLang();
+    applyStaticI18n(next);
+    syncToggleAdvLabel();
+    syncGlobalBudgetUI();
+    renderPresetRoutes();
+    renderTripDock();
+    renderDestinations(false);
+    renderCompareBar();
+    if (state.activeDetailId && document.getElementById('detailModal')?.classList.contains('is-open')) {
+      openDetailModal(state.activeDetailId);
+    }
+    if (document.getElementById('tripBuilderModal')?.classList.contains('is-open')) {
+      renderTripBuilderBody();
+    }
+    showToast(next === 'en' ? '🇬🇧 Switched to English' : '🇻🇳 Đã chuyển sang Tiếng Việt');
   });
 
   // Cinematic Hero Featured Showcase (Hover crossfade backdrop + Click open detail!)
@@ -5459,6 +5532,7 @@ function initEvents() {
 
 // Boot
 applyTheme(state.theme);
+applyStaticI18n(getLang());
 syncOriginUI();
 updateBadges();
 syncGlobalBudgetUI();

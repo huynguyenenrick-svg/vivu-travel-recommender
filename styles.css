@@ -1014,6 +1014,11 @@ body {
   color: #fff;
 }
 
+html[data-theme="dark"] .badge-on-dark {
+  background: rgba(4, 47, 46, 0.85);
+  color: #5eead4;
+}
+
 .container {
   width: 100%;
   max-width: 1260px;
@@ -3499,6 +3504,10 @@ body {
 .modal-close-inline {
   width: 36px;
   height: 36px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--bg);
@@ -3553,6 +3562,19 @@ body {
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.detail-nav-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.lang-toggle-btn {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  min-width: 56px;
+  justify-content: center;
 }
 
 .detail-tab-btn {
@@ -5541,6 +5563,22 @@ body {
 }
 .toast.is-open { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
 
+html[data-theme="dark"] .toast {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+}
+
+@media (max-width: 768px) {
+  .toast {
+    left: 12px;
+    right: 12px;
+    bottom: 94px;
+    text-align: center;
+    font-size: 0.83rem;
+  }
+}
+
 .footer { border-top: 1px solid var(--border); background: var(--surface); padding: 28px 0; }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 0.86rem; }
 
@@ -5700,12 +5738,410 @@ body {
   .nav-links { display: none; }
 }
 
+@media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  .trip-dock {
+    bottom: 10px;
+    padding: 0 10px;
+  }
+
+  .trip-dock-inner {
+    border-radius: 18px;
+    padding: 10px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    max-width: 100%;
+  }
+
+  .trip-dock-route {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  .trip-dock-route::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dock-stop-pill,
+  .dock-summary-chip,
+  .dock-arrow {
+    flex-shrink: 0;
+    font-size: 0.74rem;
+  }
+
+  .dock-stop-pill {
+    padding: 4px 9px;
+  }
+
+  .trip-dock-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .trip-dock-actions #openTripDockBtn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
 @media (max-width: 640px) {
+  .container {
+    padding: 0 12px;
+  }
+
+  /* Compact Mobile Navbar fitting all controls cleanly within 375px */
+  .navbar-wrap {
+    top: 8px;
+    padding: 0 8px;
+    margin-bottom: -56px;
+  }
+
+  .navbar {
+    height: 52px;
+    padding: 0 8px 0 12px;
+    gap: 6px;
+  }
+
+  .brand {
+    font-size: 1.05rem;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .nav-actions {
+    gap: 4px;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .nav-actions .btn {
+    padding: 5px 6px;
+    font-size: 0.76rem;
+    gap: 3px;
+    min-height: 32px;
+  }
+
+  .nav-actions .badge {
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 0.64rem;
+  }
+
+  .lang-toggle-btn {
+    min-width: 44px;
+    padding: 5px 7px !important;
+    font-size: 0.7rem !important;
+  }
+
   .btn-label { display: none; }
+
+  /* Hero & AI Prompt Stack */
+  .hero-cinema {
+    padding: 76px 0 34px;
+  }
+
+  .hero-cinema-title {
+    font-size: 1.82rem;
+    line-height: 1.18;
+  }
+
+  .hero-cinema-sub {
+    font-size: 0.9rem;
+  }
+
+  .hero-glass-pill {
+    font-size: 0.73rem;
+    padding: 6px 11px;
+  }
+
+  .hero-ai-box {
+    padding: 10px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .hero-ai-input-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .hero-ai-sparkle {
+    display: none;
+  }
+
+  .hero-ai-input-row input {
+    width: 100%;
+    min-width: 0;
+    font-size: 0.86rem;
+    padding: 9px 10px;
+  }
+
+  .hero-ai-submit {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .hero-ai-samples {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .hero-ai-samples::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hero-ai-samples .ai-sample-chip {
+    flex-shrink: 0;
+  }
+
+  .hero-cta-row {
+    flex-direction: column;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .hero-cta-row .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .hero-trust-metrics {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .showcase-cards {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  /* Eliminate double-nested horizontal squeeze on mobile sections */
+  .multi-trip-shell,
+  .live-map-shell,
+  .quiz-card {
+    padding: 15px 12px;
+    border-radius: 18px;
+  }
+
+  .multi-trip-header,
+  .live-map-header,
+  .quiz-header,
+  .results-toolbar,
+  .origin-switcher-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .quiz-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .search-box {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
   .search-box input { width: 100%; }
+
+  .sort-control {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .vivu-live-map {
+    height: 340px;
+  }
+
+  .live-map-hud {
+    top: auto;
+    bottom: 10px;
+    left: 10px;
+    right: 10px;
+    max-width: none;
+    padding: 8px 10px;
+    font-size: 0.74rem;
+  }
+
+  /* Full-bleed crisp Mobile Modals */
+  .modal-backdrop {
+    padding: 6px;
+    align-items: flex-end;
+  }
+
+  .modal {
+    max-height: 94vh;
+    border-radius: 18px;
+    max-width: 100%;
+  }
+
+  .modal-header {
+    padding: 13px 14px;
+    gap: 10px;
+  }
+
+  .modal-header h2 {
+    font-size: 1.04rem;
+    line-height: 1.25;
+  }
+
+  .modal-body {
+    padding: 12px;
+  }
+
+  .detail-hero {
+    height: 210px;
+  }
+
+  .detail-hero-overlay {
+    padding: 16px;
+  }
+
+  .detail-hero-overlay h2 {
+    font-size: 1.52rem;
+  }
+
+  .detail-content {
+    padding: 12px;
+  }
+
+  .detail-nav-tabs {
+    padding: 8px 12px;
+    gap: 5px;
+  }
+
+  .detail-tab-btn {
+    flex-shrink: 0;
+    font-size: 0.74rem;
+    padding: 6px 10px;
+  }
+
+  .detail-section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .studio-actions,
+  .mt-action-strip {
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 6px;
+  }
+
+  /* Multi-Destination Trip Builder Mobile Fit */
+  .builder-top-controls {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .builder-add-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .builder-add-bar select,
+  .builder-add-bar .btn {
+    width: 100%;
+  }
+
+  .stop-row-card,
+  .mt-stay-card,
+  .mt-stay-hub,
+  .mt-main-transport-box,
+  .builder-budget-card {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .stop-row-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .intercity-connector {
+    margin: 0;
+    padding: 10px 11px;
+  }
+
+  .intercity-booking-strip {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .mt-stay-hub {
+    padding: 12px;
+  }
+
+  .mt-stay-card {
+    padding: 12px;
+  }
+
+  .mt-stay-card-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mt-booked-toggle {
+    align-self: flex-start;
+  }
+
+  .mt-stay-actions .btn {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+  }
+
+  /* Booking Hub & Live Prices Mobile Fit */
+  .booking-hub,
+  .live-prices-panel,
+  .live-telemetry-card {
+    padding: 12px;
+  }
+
+  .booking-sync-bar {
+    padding: 10px 12px;
+  }
+
+  .lp-item-main {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .lp-item-head strong {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .lp-item-price-box {
+    text-align: left;
+  }
+
+  .live-tel-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .forecast-5day-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   .roulette-card, .tier-selector, .trip-params-grid, .add-expense-form { grid-template-columns: 1fr; }
   .roulette-card img { width: 100%; height: 150px; }
   .compare-bar-inner { border-radius: var(--radius-md); flex-direction: column; align-items: stretch; }
-  .detail-content { padding: 18px; }
-  .detail-nav-tabs { padding: 10px 18px; }
 }

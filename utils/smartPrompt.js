@@ -38,94 +38,94 @@ export function parseTravelPrompt(rawPrompt, allDestinations, presetTrips) {
     tags: []
   };
 
-  // 1. Origin city
-  if (/(?:tu|o|xuat phat)\s*(?:ha noi|hn)\b|\bha noi di\b/.test(text)) {
+  // 1. Origin city (VI & EN)
+  if (/(?:tu|o|xuat phat|from)\s*(?:ha noi|hanoi|hn)\b|\b(?:ha noi|hanoi) di\b/.test(text)) {
     extracted.originCity = 'hn';
-    extracted.tags.push('📍 Từ Hà Nội');
-  } else if (/(?:tu|o|xuat phat)\s*(?:da nang|dn)\b|\bda nang di\b/.test(text)) {
+    extracted.tags.push('📍 Hanoi / Hà Nội');
+  } else if (/(?:tu|o|xuat phat|from)\s*(?:da nang|danang|dn)\b|\bda nang di\b/.test(text)) {
     extracted.originCity = 'dn';
-    extracted.tags.push('📍 Từ Đà Nẵng');
-  } else if (/(?:tu|o|xuat phat)\s*(?:tp\.?\s*hcm|hcm|sai gon|sg)\b|\bsai gon di\b/.test(text)) {
+    extracted.tags.push('📍 Da Nang / Đà Nẵng');
+  } else if (/(?:tu|o|xuat phat|from)\s*(?:tp\.?\s*hcm|hcm|hcmc|ho chi minh|sai gon|saigon|sg)\b|\bsai gon di\b/.test(text)) {
     extracted.originCity = 'hcm';
-    extracted.tags.push('📍 Từ TP.HCM');
+    extracted.tags.push('📍 HCMC / TP.HCM');
   }
 
-  // 2. People / Companion
-  const pplMatch = text.match(/(\d+)\s*(?:nguoi|ban|khach|tv|thanh vien)/);
+  // 2. People / Companion (VI & EN)
+  const pplMatch = text.match(/(\d+)\s*(?:nguoi|ban|khach|tv|thanh vien|people|persons|guests|friends|pax)/);
   if (pplMatch) {
     extracted.people = Math.max(1, Math.min(20, Number(pplMatch[1])));
-    extracted.tags.push(`👥 ${extracted.people} người`);
+    extracted.tags.push(`👥 ${extracted.people} pax`);
   } else if (/cap doi|2 dua|nguoi yeu|vo chong|couple|hai nguoi/.test(text)) {
     extracted.people = 2;
-    extracted.tags.push('💑 Cặp đôi (2 người)');
-  } else if (/gia dinh|nha minh|bo me/.test(text)) {
+    extracted.tags.push('💑 Couple (2)');
+  } else if (/gia dinh|nha minh|bo me|family/.test(text)) {
     extracted.people = 4;
-    extracted.tags.push('👨‍👩‍👧‍👦 Gia đình (4 người)');
+    extracted.tags.push('👨‍👩‍👧‍👦 Family (4)');
   } else if (/mot minh|1 minh|solo/.test(text)) {
     extracted.people = 1;
-    extracted.tags.push('🧍 Đi 1 mình');
+    extracted.tags.push('🧍 Solo (1)');
   }
 
-  // 3. Days
-  const dayMatch = text.match(/(\d+)\s*(?:ngay|n\d|hom)/);
+  // 3. Days (VI & EN)
+  const dayMatch = text.match(/(\d+)\s*(?:ngay|n\d|hom|days?|d\b)/);
   if (dayMatch) {
     extracted.days = Math.max(2, Math.min(14, Number(dayMatch[1])));
-    extracted.tags.push(`🗓️ ${extracted.days} ngày`);
-  } else if (/1 tuan|mot tuan/.test(text)) {
+    extracted.tags.push(`🗓️ ${extracted.days}d`);
+  } else if (/1 tuan|mot tuan|1 week|a week/.test(text)) {
     extracted.days = 7;
-    extracted.tags.push('🗓️ 7 ngày');
-  } else if (/cuoi tuan/.test(text)) {
+    extracted.tags.push('🗓️ 7d');
+  } else if (/cuoi tuan|weekend/.test(text)) {
     extracted.days = 2;
-    extracted.tags.push('🗓️ Cuối tuần (2–3 ngày)');
+    extracted.tags.push('🗓️ Weekend (2–3d)');
   }
 
-  // 4. Budget & Tier
-  const budMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:tr|trieu|cu|m)\b/);
+  // 4. Budget & Tier (VI & EN)
+  const budMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:tr|trieu|cu|million|mil|m)\b/);
   if (budMatch) {
     const val = parseFloat(budMatch[1].replace(',', '.')) * 1000000;
     if (val >= 1000000 && val <= 150000000) {
       extracted.maxBudget = Math.round(val);
-      extracted.tags.push(`💰 ~${budMatch[1]} tr/người`);
+      extracted.tags.push(`💰 ~${budMatch[1]}M VND`);
     }
   }
-  if (/tiet kiem|re|binh dan|sinh vien|it tien/.test(text)) {
+  if (/tiet kiem|re|binh dan|sinh vien|it tien|budget|cheap|saver/.test(text)) {
     extracted.tier = 'saver';
-    extracted.tags.push('🏷️ Mức Tiết kiệm');
+    extracted.tags.push('🏷️ Saver');
   } else if (/sang|luxury|resort 5|cao cap|xin/.test(text)) {
     extracted.tier = 'luxury';
-    extracted.tags.push('👑 Mức Sang chảnh');
+    extracted.tags.push('👑 Luxury');
   }
 
-  // 5. Transport mode
-  if (/xe may|phuot|motor|chay xe/.test(text)) {
+  // 5. Transport mode (VI & EN)
+  if (/xe may|phuot|motor|motorbike|scooter|bike|chay xe/.test(text)) {
     extracted.transportMode = 'motorbike';
-    extracted.tags.push('🏍️ Xe máy phượt');
-  } else if (/o to|oto|tu lai|xe hoi|xe nha/.test(text)) {
+    extracted.tags.push('🏍️ Motorbike');
+  } else if (/o to|oto|tu lai|xe hoi|xe nha|\bcar\b|drive/.test(text)) {
     extracted.transportMode = 'car';
-    extracted.tags.push('🚗 Ô tô tự lái');
-  } else if (/tau hoa|tau se|xe lua/.test(text)) {
+    extracted.tags.push('🚗 Self-drive Car');
+  } else if (/tau hoa|tau se|xe lua|train/.test(text)) {
     extracted.transportMode = 'train';
-    extracted.tags.push('🚂 Tàu hỏa');
-  } else if (/xe khach|limousine|giuong nam/.test(text)) {
+    extracted.tags.push('🚂 Train');
+  } else if (/xe khach|limousine|giuong nam|\bbus\b/.test(text)) {
     extracted.transportMode = 'bus';
-    extracted.tags.push('🚌 Xe khách / Limo');
-  } else if (/tau cao toc|pha/.test(text)) {
+    extracted.tags.push('🚌 Bus / Limo');
+  } else if (/tau cao toc|pha|ferry/.test(text)) {
     extracted.transportMode = 'ferry';
-    extracted.tags.push('⛴️ Tàu cao tốc');
-  } else if (/may bay|bay thang|hang khong/.test(text)) {
+    extracted.tags.push('⛴️ Ferry');
+  } else if (/may bay|bay thang|hang khong|flight|fly/.test(text)) {
     extracted.transportMode = 'flight';
-    extracted.tags.push('✈️ Máy bay');
+    extracted.tags.push('✈️ Flight');
   }
 
-  // 6. Styles
+  // 6. Styles (VI & EN)
   const styleMap = [
-    { key: 'beach', re: /bien|dao|tam bien|lan san ho|cat trang/, label: '🏖️ Biển đảo' },
-    { key: 'mountain', re: /nui|san may|deo|rung thong|tay nguyen|tay bac|dong bac/, label: '🏔️ Núi & Săn mây' },
-    { key: 'culture', re: /di san|pho co|chua|van hoa|lich su|cho noi/, label: '🏮 Văn hóa & Di sản' },
-    { key: 'food', re: /an uong|am thuc|dac san|hai san|ca phe|food/, label: '🍜 Ẩm thực' },
-    { key: 'relax', re: /nghi duong|chill|chua lanh|resort|yen tinh/, label: '🧖 Nghỉ dưỡng' },
-    { key: 'adventure', re: /kham pha|hang dong|thac|trekking|phuot/, label: '🧭 Khám phá' },
-    { key: 'city', re: /do thi|mua sam|hien dai|thanh pho/, label: '🏙️ Đô thị' }
+    { key: 'beach', re: /bien|dao|tam bien|lan san ho|cat trang|beach|island/, label: '🏖️ Beach' },
+    { key: 'mountain', re: /nui|san may|deo|rung thong|tay nguyen|tay bac|dong bac|mountain|cloud|highland/, label: '🏔️ Mountains' },
+    { key: 'culture', re: /di san|pho co|chua|van hoa|lich su|cho noi|culture|heritage|temple/, label: '🏮 Culture' },
+    { key: 'food', re: /an uong|am thuc|dac san|hai san|ca phe|food|foodie|seafood/, label: '🍜 Foodie' },
+    { key: 'relax', re: /nghi duong|chill|chua lanh|resort|yen tinh|relax|wellness/, label: '🧖 Relax' },
+    { key: 'adventure', re: /kham pha|hang dong|thac|trekking|phuot|adventure|cave/, label: '🧭 Adventure' },
+    { key: 'city', re: /do thi|mua sam|hien dai|thanh pho|city|shopping/, label: '🏙️ City' }
   ];
   styleMap.forEach((s) => {
     if (s.re.test(text)) {
@@ -147,20 +147,20 @@ export function parseTravelPrompt(rawPrompt, allDestinations, presetTrips) {
     }
   });
 
-  // 8. Region / Zone / Preset matching
-  if (/tay nguyen|mang den|buon ma thuot|pleiku/.test(text)) {
+  // 8. Region / Zone / Preset matching (VI & EN)
+  if (/tay nguyen|central highlands|highlands|mang den|buon ma thuot|pleiku/.test(text)) {
     extracted.zone = 'highlands';
     extracted.region = 'vietnam';
     extracted.matchedPreset = presetTrips.find((p) => p.id === 'dai-ngan-tay-nguyen');
-  } else if (/dong bac|cao bang|ban gioc|ha giang/.test(text)) {
+  } else if (/dong bac|northeast|cao bang|ban gioc|ha giang/.test(text)) {
     extracted.zone = 'north';
     extracted.region = 'vietnam';
     extracted.matchedPreset = presetTrips.find((p) => p.id === 'dong-bac-hung-vi');
-  } else if (/tay bac|ta xua|mu cang chai|moc chau|sa pa|sapa/.test(text)) {
+  } else if (/tay bac|northwest|ta xua|mu cang chai|moc chau|sa pa|sapa/.test(text)) {
     extracted.zone = 'north';
     extracted.region = 'vietnam';
     extracted.matchedPreset = presetTrips.find((p) => p.id === 'tay-bac-tu-dai-dinh-deo');
-  } else if (/mien tay|can tho|cho noi/.test(text)) {
+  } else if (/mien tay|mekong|can tho|cho noi/.test(text)) {
     extracted.zone = 'south';
     extracted.region = 'vietnam';
     extracted.matchedPreset = presetTrips.find((p) => p.id === 'mien-tay-dao-ngoc');
@@ -172,25 +172,25 @@ export function parseTravelPrompt(rawPrompt, allDestinations, presetTrips) {
     extracted.zone = 'central';
     extracted.region = 'vietnam';
     extracted.matchedPreset = presetTrips.find((p) => p.id === 'cung-bien-dep-nhat-vn');
-  } else if (/mien trung|da nang|hoi an|hue/.test(text)) {
+  } else if (/mien trung|central vietnam|da nang|hoi an|hue/.test(text)) {
     extracted.zone = 'central';
     extracted.region = 'vietnam';
     extracted.matchedPreset = presetTrips.find((p) => p.id === 'mien-trung-di-san');
-  } else if (/nhat|han|tokyo|seoul/.test(text)) {
+  } else if (/nhat|han|japan|korea|tokyo|seoul/.test(text)) {
     extracted.zone = 'intl';
     extracted.region = 'international';
-    extracted.matchedPreset = presetTrips.find((p) => p.id === 'dong-a-hai-quoc-gia');
+    extracted.matchedPreset = presetTrips.find((p) => p.id === 'nhat-ban-han-quoc' || p.id === 'dong-a-hai-quoc-gia');
   } else if (/singapore|bali/.test(text)) {
     extracted.zone = 'intl';
     extracted.region = 'international';
-    extracted.matchedPreset = presetTrips.find((p) => p.id === 'bien-dao-do-thi-sea');
-  } else if (/chau au|phap|paris|thuy si|alps/.test(text)) {
+    extracted.matchedPreset = presetTrips.find((p) => p.id === 'singapore-bali' || p.id === 'bien-dao-do-thi-sea');
+  } else if (/chau au|europe|phap|france|paris|thuy si|switzerland|alps/.test(text)) {
     extracted.zone = 'intl';
     extracted.region = 'international';
-    extracted.matchedPreset = presetTrips.find((p) => p.id === 'giac-mo-chau-au');
-  } else if (/quoc te|nuoc ngoai/.test(text)) {
+    extracted.matchedPreset = presetTrips.find((p) => p.id === 'phap-thuy-si' || p.id === 'giac-mo-chau-au');
+  } else if (/quoc te|nuoc ngoai|international|abroad/.test(text)) {
     extracted.region = 'international';
-  } else if (/viet nam|trong nuoc|mien bac|mien nam/.test(text)) {
+  } else if (/viet nam|vietnam|trong nuoc|mien bac|mien nam/.test(text)) {
     extracted.region = 'vietnam';
   }
 
