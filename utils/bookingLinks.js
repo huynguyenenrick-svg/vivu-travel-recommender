@@ -237,3 +237,53 @@ export function buildMultiStopMapsUrl(stops = [], originId = 'hcm', includeOrigi
   const wpParam = mid ? `&waypoints=${mid}` : '';
   return `https://www.google.com/maps/dir/?api=1&origin=${start}&destination=${end}${wpParam}&travelmode=driving`;
 }
+
+// Tạo link đặt vé / chỉ đường cho chặng nối liên tỉnh giữa 2 điểm (A -> B)
+export function buildIntercityLegBookingLink(fromDest, toDest, leg, { travelDate = '' } = {}) {
+  const fromMeta = getDestMeta(fromDest);
+  const toMeta = getDestMeta(toDest);
+  const modeId = leg?.modeId || 'bus';
+
+  if (modeId === 'flight' || modeId === 'flight-saver') {
+    const q = `Flights from ${fromMeta.flightDest} to ${toMeta.flightDest}${travelDate ? ` on ${travelDate}` : ''}`;
+    return {
+      label: 'Đặt vé bay chặng nối',
+      icon: '✈️',
+      url: `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}`
+    };
+  }
+  if (modeId === 'train') {
+    const isVN = fromDest?.region === 'vietnam' && toDest?.region === 'vietnam';
+    return {
+      label: isVN ? 'Đặt vé tàu (DSVN)' : 'Đặt tàu (Trip.com)',
+      icon: '🚂',
+      url: isVN ? 'https://dsvn.vn/' : 'https://www.trip.com/trains/'
+    };
+  }
+  if (modeId === 'motorbike') {
+    return {
+      label: 'Maps Xe máy (tránh cao tốc)',
+      icon: '🏍️',
+      url: `https://www.google.com/maps/dir/${encodeURIComponent(fromMeta.mapsCity)}/${encodeURIComponent(toMeta.mapsCity)}/data=!4m4!4m3!2m2!1b1!2b1!3e9`
+    };
+  }
+  if (modeId === 'car') {
+    return {
+      label: 'Lộ trình Ô tô (Maps)',
+      icon: '🚗',
+      url: `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(fromMeta.mapsCity)}&destination=${encodeURIComponent(toMeta.mapsCity)}&travelmode=driving`
+    };
+  }
+  if (modeId === 'ferry') {
+    return {
+      label: 'Tra vé tàu cao tốc',
+      icon: '⛴️',
+      url: `https://www.google.com/search?q=${encodeURIComponent(`vé tàu cao tốc ${fromDest?.name || ''} đi ${toDest?.name || ''}`)}`
+    };
+  }
+  return {
+    label: 'Đặt xe chặng nối (Vexere)',
+    icon: '🚌',
+    url: 'https://vexere.com/vi-VN'
+  };
+}

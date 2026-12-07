@@ -590,6 +590,7 @@ export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate, orig
       ticketItems,
       selectedTickets,
       note: custom.note || '',
+      roomBooked: Boolean(custom.roomBooked),
       isCustomized,
       stayGroup: stopStay,
       foodGroup: stopFood,
@@ -662,8 +663,19 @@ export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate, orig
     if (!isLast && legs[idx]) {
       combinedTimeline.push({
         type: 'transfer',
-        leg: legs[idx]
+        leg: legs[idx],
+        toStopIndex: idx + 1
       });
+    }
+  });
+
+  // Attach next-stop checkIn/checkOut onto transfer entries so timeline shows exact room booking dates
+  combinedTimeline.forEach((entry) => {
+    if (entry.type === 'transfer' && stopDetails[entry.toStopIndex]) {
+      const nextSt = stopDetails[entry.toStopIndex];
+      entry.toCheckIn = nextSt.checkIn;
+      entry.toCheckOut = nextSt.checkOut;
+      entry.toNights = nextSt.nights;
     }
   });
 
@@ -673,7 +685,7 @@ export function computeMultiTripPlan(rawTrip, allDestinations, checkInDate, orig
   const bufferGroup = Math.round((subTotal * trip.bufferPct) / 100);
   const grandTotal = subTotal + bufferGroup;
   const perPerson = grandTotal / safePeople;
-  const totalNights = Math.max(1, totalDays - 1);
+  const totalNights = Math.max(1, stopDetails.reduce((sum, st) => sum + st.nights, 0));
 
   return {
     stops: stopDetails,

@@ -12,7 +12,8 @@ import {
   buildBookingPartners,
   buildMapsPlaceUrl,
   buildKlookTicketUrl,
-  buildMultiStopMapsUrl
+  buildMultiStopMapsUrl,
+  buildIntercityLegBookingLink
 } from './utils/bookingLinks.js';
 import {
   OUTFIT_AUDIENCES,
@@ -3483,13 +3484,31 @@ function renderTripBuilderBody() {
     <div class="route-chain-list">
       ${calc.stops
         .map((st, idx) => {
-          const bookingLink = buildBookingPartners(st.dest, {
+          const stopPartners = buildBookingPartners(st.dest, {
             checkIn: st.checkIn,
             nights: st.nights,
             people: calc.people,
-            rooms: calc.rooms
-          })[0]?.url;
+            rooms: calc.rooms,
+            originId: state.originCity
+          });
+          const bookingLink = stopPartners.find((p) => p.id === 'booking')?.url || '#';
+          const agodaLink = stopPartners.find((p) => p.id === 'agoda')?.url || '#';
           const leg = calc.legs[idx];
+          const nextStop = calc.stops[idx + 1] || null;
+          const nextPartners = nextStop
+            ? buildBookingPartners(nextStop.dest, {
+                checkIn: nextStop.checkIn,
+                nights: nextStop.nights,
+                people: calc.people,
+                rooms: calc.rooms,
+                originId: state.originCity
+              })
+            : [];
+          const nextBookingLink = nextPartners.find((p) => p.id === 'booking')?.url || '#';
+          const nextAgodaLink = nextPartners.find((p) => p.id === 'agoda')?.url || '#';
+          const legBooking = leg && nextStop
+            ? buildIntercityLegBookingLink(st.dest, nextStop.dest, leg, { travelDate: nextStop.checkIn })
+            : null;
           const isExpanded = Boolean(state.multiTripUI.expandedStops[st.dest.id]);
           const roomMax = Math.max(4000000, Math.round(st.defaults.roomNight * 2.5));
           const foodMax = Math.max(1500000, Math.round(st.defaults.foodDay * 2.5));
@@ -3509,6 +3528,7 @@ function renderTripBuilderBody() {
                         ? `<span class="stop-live-temp">${getCachedWeather(st.dest.id).icon} ${getCachedWeather(st.dest.id).temp}°C lúc này</span>`
                         : ''
                     }
+                    ${st.roomBooked ? `<span class="stop-booked-badge">✅ Đã chốt phòng</span>` : ''}
                     ${st.isCustomized ? `<span class="stop-custom-badge">✏️ Đã tinh chỉnh</span>` : ''}
                   </div>
                   <div class="muted" style="font-size:0.8rem;">
@@ -3519,7 +3539,9 @@ function renderTripBuilderBody() {
                     <button type="button" class="btn ${isExpanded ? 'btn-primary' : 'btn-outline'} btn-xs" data-mt-expand="${st.dest.id}">
                       ${isExpanded ? '▲ Thu gọn tinh chỉnh' : '⚙️ Tinh chỉnh chặng này'}
                     </button>
-                    <a class="inline-ext-link" href="${bookingLink}" target="_blank" rel="noopener noreferrer">🏨 Đặt phòng (Booking) ↗</a>
+                    <a class="inline-ext-link" href="${bookingLink}" target="_blank" rel="noopener noreferrer">🏨 Booking ↗</a>
+                    <a class="inline-ext-link" href="${agodaLink}" target="_blank" rel="noopener noreferrer">🛏️ Agoda ↗</a>
+                    <button type="button" class="btn btn-soft btn-xs" data-mt-jump-stay="${st.dest.id}">📍 Khu ở &amp; giá phòng</button>
                     <button type="button" class="btn btn-ghost btn-xs" data-mt-open-detail="${st.dest.id}">📖 Cẩm nang riêng</button>
                   </div>
                 </div>
@@ -3630,6 +3652,27 @@ function renderTripBuilderBody() {
                     <input type="text" value="${formatNumberInput(leg.unitCost)}" data-leg-cost="${leg.pairKey}" />
                   </div>
                 </div>
+                ${
+                  nextStop
+                    ? `
+                  <div class="intercity-booking-strip">
+                    <div class="ic-book-left">
+                      ${
+                        legBooking
+                          ? `<a class="ic-book-pill transport" href="${legBooking.url}" target="_blank" rel="noopener noreferrer">${legBooking.icon} ${legBooking.label} ↗</a>`
+                          : ''
+                      }
+                    </div>
+                    <div class="ic-book-right">
+                      <span class="ic-stay-label">🏨 Chỗ ở sau khi tới <strong>${nextStop.dest.name.split('–')[0].trim()}</strong> (${nextStop.checkIn} → ${nextStop.checkOut} • ${nextStop.nights} đêm):</span>
+                      <a class="ic-book-pill booking" href="${nextBookingLink}" target="_blank" rel="noopener noreferrer">🏨 Booking ↗</a>
+                      <a class="ic-book-pill agoda" href="${nextAgodaLink}" target="_blank" rel="noopener noreferrer">🛏️ Agoda ↗</a>
+                      <button type="button" class="ic-book-pill stay-jump" data-mt-jump-stay="${nextStop.dest.id}">📍 Xem khu ở &amp; giá ↓</button>
+                    </div>
+                  </div>
+                `
+                    : ''
+                }
               </div>
             `
                 : ''
@@ -3760,6 +3803,121 @@ function renderTripBuilderBody() {
       </div>
     </div>
 
+    <!-- 5B. Multi-Stop Connected Accommodation & Stay Hub -->
+    <div class="mt-stay-hub" id="mtStayHub">
+      <div class="mt-stay-hub-header">
+        <div>
+          <span class="section-eyebrow">🏨 ĐẶT PHÒNG &amp; CHỖ Ở TỪNG CHẶNG NỐI CHUYẾN</span>
+          <h3 style="font-size:1.12rem;margin:2px 0;">Chốt phòng trọn tuyến cho đủ ${calc.stops.length} điểm dừng (${calc.totalNights} đêm • ${calc.rooms} phòng • ${calc.people} khách)</h3>
+          <p class="muted" style="font-size:0.8rem;margin:0;">Ngày nhận/trả phòng được tự động nối tiếp liên tục giữa các chặng — kèm gợi ý khu nên ở, tên khách sạn mẫu và nút tra giá thật.</p>
+        </div>
+        <div class="mt-stay-progress-pill">
+          ✅ Đã chốt phòng: <strong>${calc.stops.filter((s) => s.roomBooked).length}/${calc.stops.length} chặng</strong>
+        </div>
+      </div>
+
+      <div class="mt-stay-cards-grid">
+        ${calc.stops
+          .map((st, idx) => {
+            const prevStop = idx > 0 ? calc.stops[idx - 1] : null;
+            const prevLeg = idx > 0 ? calc.legs[idx - 1] : null;
+            const stopPartners = buildBookingPartners(st.dest, {
+              checkIn: st.checkIn,
+              nights: st.nights,
+              people: calc.people,
+              rooms: calc.rooms,
+              originId: state.originCity
+            });
+            const bookingUrl = stopPartners.find((p) => p.id === 'booking')?.url || '#';
+            const agodaUrl = stopPartners.find((p) => p.id === 'agoda')?.url || '#';
+            const klookUrl = stopPartners.find((p) => p.id === 'klook')?.url || '#';
+            const stayAreas = (st.dest.practicalGuide?.stayAreas || []).slice(0, 2);
+            const accList = st.dest.priceReference?.accommodations || [];
+            const tierIdx = calc.tier === 'saver' ? 0 : calc.tier === 'luxury' ? Math.min(2, accList.length - 1) : Math.min(1, accList.length - 1);
+            const tierAcc = accList[tierIdx] || accList[0] || null;
+
+            return `
+              <div class="mt-stay-card ${st.roomBooked ? 'is-booked' : ''}" id="mtStayCard-${st.dest.id}">
+                <div class="mt-stay-card-top">
+                  <div class="mt-stay-card-head">
+                    <img src="${st.dest.image}" alt="${st.dest.name}" class="mt-stay-thumb" />
+                    <div>
+                      <div class="mt-stay-badges">
+                        <span class="stop-num-badge">Chặng ${idx + 1}</span>
+                        ${
+                          prevStop
+                            ? `<span class="mt-connected-tag">${prevLeg?.icon || '➡️'} Nối từ ${prevStop.dest.name.split('–')[0].trim()}</span>`
+                            : `<span class="mt-connected-tag start">🚩 Điểm đầu tuyến</span>`
+                        }
+                      </div>
+                      <strong class="mt-stay-name">${st.dest.name}</strong>
+                      <div class="mt-stay-dates">
+                        📅 Nhận <strong>${st.checkIn}</strong> → Trả <strong>${st.checkOut}</strong> (${st.nights} đêm • ${calc.rooms} phòng)
+                      </div>
+                    </div>
+                  </div>
+                  <label class="mt-booked-toggle">
+                    <input type="checkbox" data-mt-room-booked="${idx}" ${st.roomBooked ? 'checked' : ''} />
+                    <span>${st.roomBooked ? 'Đã chốt' : 'Đánh dấu đã đặt'}</span>
+                  </label>
+                </div>
+
+                <div class="mt-stay-budget-line">
+                  <span>Ngân sách phòng đang tính: <strong>${formatFullVND(st.units.roomNight)}</strong>/phòng/đêm</span>
+                  <span class="muted">Tổng chặng: <strong>${formatFullVND(st.stayGroup)}</strong> (${st.nights} đêm)</span>
+                </div>
+
+                ${
+                  stayAreas.length > 0
+                    ? `
+                  <div class="mt-stay-areas">
+                    <small class="mt-stay-sublabel">📍 Khu vực nên đặt phòng tại ${st.dest.name.split('–')[0].trim()}:</small>
+                    <div class="mt-stay-area-list">
+                      ${stayAreas
+                        .map(
+                          (a) => `
+                        <div class="mt-stay-area-item">
+                          <div>
+                            <strong>${a.area}</strong>
+                            <span class="muted"> • ${a.priceRange}</span>
+                            <div class="muted" style="font-size:0.74rem;">${a.vibe}</div>
+                          </div>
+                          <a class="mt-area-map-btn" href="${buildMapsPlaceUrl(a.area, st.dest)}" target="_blank" rel="noopener noreferrer" title="Xem khu vực trên Google Maps">🗺️</a>
+                        </div>
+                      `
+                        )
+                        .join('')}
+                    </div>
+                  </div>
+                `
+                    : ''
+                }
+
+                ${
+                  tierAcc
+                    ? `
+                  <div class="mt-stay-examples">
+                    <small>✨ Gợi ý phân khúc <strong>${tierAcc.tier}</strong> (${tierAcc.range}):</small>
+                    <span>${tierAcc.example}</span>
+                  </div>
+                `
+                    : ''
+                }
+
+                <div class="mt-stay-actions">
+                  <a class="btn btn-primary btn-xs" href="${bookingUrl}" target="_blank" rel="noopener noreferrer">🏨 Đặt Booking.com ↗</a>
+                  <a class="btn btn-soft btn-xs" href="${agodaUrl}" target="_blank" rel="noopener noreferrer">🛏️ Đặt Agoda ↗</a>
+                  <a class="btn btn-outline btn-xs" href="${klookUrl}" target="_blank" rel="noopener noreferrer">🎟️ Klook ↗</a>
+                  <button type="button" class="btn btn-accent btn-xs" data-mt-live-hotels="${idx}">📡 Tra giá phòng THẬT</button>
+                </div>
+                <div class="mt-live-hotels-slot hidden" id="mtLiveHotels-${idx}"></div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    </div>
+
     <!-- 6. Interactive Unified Continuous Day-by-Day Hourly Itinerary -->
     <div>
       <div class="mt-itinerary-header">
@@ -3781,11 +3939,35 @@ function renderTripBuilderBody() {
           .map((entry) => {
             if (entry.type === 'transfer') {
               const l = entry.leg;
+              const toStop = calc.stops[entry.toStopIndex] || null;
+              const toPartners = toStop
+                ? buildBookingPartners(toStop.dest, {
+                    checkIn: entry.toCheckIn || toStop.checkIn,
+                    nights: entry.toNights || toStop.nights,
+                    people: calc.people,
+                    rooms: calc.rooms,
+                    originId: state.originCity
+                  })
+                : [];
+              const toBooking = toPartners.find((p) => p.id === 'booking')?.url || '#';
+              const toAgoda = toPartners.find((p) => p.id === 'agoda')?.url || '#';
               return `
                 <div class="transfer-day-banner">
                   <div>
                     <strong>${l.icon} DI CHUYỂN CHUYỂN CHẶNG: ${l.from.name} → ${l.to.name}</strong>
                     <div class="muted" style="font-size:0.8rem;">${l.mode} • ${l.duration} — ${l.note}</div>
+                    ${
+                      toStop
+                        ? `
+                      <div class="transfer-checkin-bar">
+                        <span>🏨 Nhận phòng tại <strong>${toStop.dest.name.split('–')[0].trim()}</strong> (${toStop.checkIn} → ${toStop.checkOut} • ${toStop.nights} đêm):</span>
+                        <a href="${toBooking}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
+                        <a href="${toAgoda}" target="_blank" rel="noopener noreferrer">Agoda ↗</a>
+                        <button type="button" class="transfer-stay-jump-btn" data-mt-jump-stay="${toStop.dest.id}">📍 Xem khu ở</button>
+                      </div>
+                    `
+                        : ''
+                    }
                   </div>
                   <strong style="color:var(--blue);white-space:nowrap;">~${formatVND(l.costPerPerson)}/người</strong>
                 </div>
@@ -3941,10 +4123,10 @@ function bindTripBuilderEvents(body, calc) {
   body.querySelectorAll('[data-mt-tier]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.multiTrip.tier = btn.dataset.mtTier;
-      // Clear per-stop numeric price overrides so the new global tier visibly applies, while keeping notes/tickets
+      // Clear per-stop numeric price overrides so the new global tier visibly applies, while keeping notes/tickets/roomBooked
       state.multiTrip.stops = state.multiTrip.stops.map((s) => ({
         ...s,
-        custom: s.custom ? { note: s.custom.note, selectedTickets: s.custom.selectedTickets } : {}
+        custom: s.custom ? { note: s.custom.note, selectedTickets: s.custom.selectedTickets, roomBooked: s.custom.roomBooked } : {}
       }));
       state.multiTrip.mainTransportOverride = null;
       saveMultiTrip();
@@ -4278,6 +4460,133 @@ function bindTripBuilderEvents(body, calc) {
       closeOverlay('tripBuilderModal');
       openDetailModal(btn.dataset.mtOpenDetail);
     });
+  });
+
+  // Jump to per-stop accommodation card inside Multi-Trip Stay Hub
+  body.querySelectorAll('[data-mt-jump-stay]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const card = body.querySelector(`#mtStayCard-${btn.dataset.mtJumpStay}`);
+      if (!card) return;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.remove('stay-pulse-highlight');
+      void card.offsetWidth;
+      card.classList.add('stay-pulse-highlight');
+    });
+  });
+
+  // Toggle "Đã đặt phòng" checklist status for each stop
+  body.querySelectorAll('[data-mt-room-booked]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const idx = Number(cb.dataset.mtRoomBooked);
+      const stop = state.multiTrip.stops[idx];
+      if (!stop) return;
+      stop.custom = stop.custom || {};
+      stop.custom.roomBooked = cb.checked;
+      saveMultiTrip();
+      renderTripBuilderBody();
+      const destObj = DESTINATIONS.find((d) => d.id === stop.id);
+      if (cb.checked) {
+        showToast(`✅ Đã đánh dấu chốt phòng tại ${destObj?.name || 'chặng này'}!`);
+      }
+    });
+  });
+
+  // Per-stop live hotel price lookup via /api/live-prices Serverless Function
+  body.querySelectorAll('[data-mt-live-hotels]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!calc) return;
+      const idx = Number(btn.dataset.mtLiveHotels);
+      const st = calc.stops[idx];
+      const slotEl = body.querySelector(`#mtLiveHotels-${idx}`);
+      if (!st || !slotEl) return;
+
+      const stopPartners = buildBookingPartners(st.dest, {
+        checkIn: st.checkIn,
+        nights: st.nights,
+        people: calc.people,
+        rooms: calc.rooms,
+        originId: state.originCity
+      });
+      const bookingUrl = stopPartners.find((p) => p.id === 'booking')?.url || '#';
+      const agodaUrl = stopPartners.find((p) => p.id === 'agoda')?.url || '#';
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang quét phòng...';
+      slotEl.classList.remove('hidden');
+      slotEl.innerHTML = `<div class="live-prices-skeleton" style="height:64px;"></div>`;
+
+      const res = await fetchLivePrices({
+        destId: st.dest.id,
+        originId: state.originCity,
+        checkIn: st.checkIn,
+        checkOut: st.checkOut,
+        adults: calc.people
+      });
+
+      if (!body.contains(slotEl)) return;
+      btn.disabled = false;
+      btn.textContent = '🔄 Quét lại giá phòng';
+
+      if (res.mode === 'live' && res.data?.hotels?.length > 0) {
+        slotEl.innerHTML = `
+          <div class="mt-live-hotels-list">
+            <div class="lp-status-pill ok" style="margin-bottom:6px;">✅ Giá phòng THẬT tại ${st.dest.name.split('–')[0].trim()} (${st.checkIn} → ${st.checkOut})</div>
+            ${res.data.hotels
+              .slice(0, 3)
+              .map(
+                (h) => `
+              <div class="mt-live-hotel-row">
+                <div class="mt-lh-info">
+                  <strong>${h.name}</strong>
+                  <small class="muted">${h.hotelClass ? `${h.hotelClass} • ` : ''}${h.rating ? `★ ${h.rating}` : 'Google Hotels Live'}</small>
+                </div>
+                <div class="mt-lh-right">
+                  <strong>${formatFullVND(h.pricePerNightVND)}/đêm</strong>
+                  <button type="button" class="btn btn-soft btn-xs" data-mt-apply-hotel-idx="${idx}" data-mt-apply-hotel-price="${h.pricePerNightVND}">✓ Áp giá</button>
+                </div>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        `;
+      } else {
+        const isStatic = res.mode === 'static-preview';
+        slotEl.innerHTML = `
+          <div class="mt-live-hotel-fallback">
+            <span class="lp-status-pill ok">${isStatic ? '🧪 Bản Local tĩnh • API chạy trên Netlify' : '🟢 Serverless /api/live-prices đã sẵn sàng'}</span>
+            <p class="muted" style="font-size:0.76rem;margin:6px 0 8px;">
+              ${
+                res.mode === 'error'
+                  ? res.error
+                  : `Gắn biến môi trường <code>SERPAPI_KEY</code> trên Netlify để hiện trực tiếp Top phòng tại <strong>${st.dest.name}</strong> (${st.checkIn} → ${st.checkOut}), hoặc bấm đặt ngay:`
+              }
+            </p>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <a class="btn btn-primary btn-xs" href="${bookingUrl}" target="_blank" rel="noopener noreferrer">🏨 Mở Booking.com (${st.nights} đêm) ↗</a>
+              <a class="btn btn-soft btn-xs" href="${agodaUrl}" target="_blank" rel="noopener noreferrer">🛏️ Mở Agoda ↗</a>
+            </div>
+          </div>
+        `;
+      }
+    });
+  });
+
+  // Apply live hotel price directly to a specific stop's roomNight budget
+  body.querySelector('#mtStayHub')?.addEventListener('click', (e) => {
+    const applyBtn = e.target.closest('[data-mt-apply-hotel-price]');
+    if (!applyBtn) return;
+    const idx = Number(applyBtn.dataset.mtApplyHotelIdx);
+    const rawPrice = Number(applyBtn.dataset.mtApplyHotelPrice);
+    const stop = state.multiTrip.stops[idx];
+    if (!stop || !(rawPrice > 0)) return;
+    const rounded = Math.round(rawPrice / 10000) * 10000;
+    stop.custom = stop.custom || {};
+    stop.custom.roomNight = rounded;
+    saveMultiTrip();
+    renderTripBuilderBody();
+    const destObj = DESTINATIONS.find((d) => d.id === stop.id);
+    showToast(`🏨 Đã áp giá phòng THẬT (${formatFullVND(rounded)}/đêm) cho chặng ${destObj?.name || idx + 1}!`);
   });
 
   // Itinerary filter + Add/Delete custom activity slots
